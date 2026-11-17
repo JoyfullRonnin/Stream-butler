@@ -31,8 +31,9 @@ class LoudnessTracker:
     """
 
     def __init__(self, over_db: float, min_db: float, min_seconds: float,
-                 history_seconds: float = 120):
+                 history_seconds: float = 120, adapt_seconds: float = 10):
         self.over_db = over_db
+        self.adapt_seconds = adapt_seconds
         self.min_db = min_db
         self.min_blocks = max(1, round(min_seconds / BLOCK_SECONDS))
         self.hist: deque[float] = deque(maxlen=int(history_seconds / BLOCK_SECONDS))
@@ -47,12 +48,19 @@ class LoudnessTracker:
     def feed(self, db: float) -> bool:
         """Возвращает True ровно один раз на каждый громкий эпизод."""
         base = self.baseline()
-        self.hist.append(db)
-        if base is not None and db >= max(base + self.over_db, self.min_db):
+        loud = base is not None and db >= max(base + self.over_db, self.min_db)
+        if loud:
             self._run += 1
         else:
             self._run = 0
             self._fired = False
+        # Короткие громкие эпизоды (смех, крик) не поднимают «норму», иначе
+        # частые крики делают детектор глухим. Если громко дольше
+        # adapt_seconds, это новая норма (например, подняли усиление микрофона).
+        if loud and self._run * BLOCK_SECONDS < self.adapt_seconds:
+            self.hist.append(base)
+        else:
+            self.hist.append(db)
         if self._run >= self.min_blocks and not self._fired:
             self._fired = True
             return True
@@ -60,9 +68,13 @@ class LoudnessTracker:
 
 
 def match_command(text: str, wake_word: str, clip_words: list[str],
-                  marker_words: list[str]) -> str | None:
+                  marker_words: list[str], max_words: int = 0) -> str | None:
     """'клип' / 'маркер' по распознанной фразе. Слова сравниваются по началу
-    (стему): 'клип' ловит 'клипни', 'клипа'; 'метк' ловит 'метку'."""
+    (стему): 'клип' ловит 'клипни', 'клипа'; 'метк' ловит 'метку'.
+
+    Без wake_word команда должна быть короткой фразой (не длиннее max_words
+    слов), чтобы «вчера смотрел клипы на ютубе» не создавало клип.
+    0 = без ограничения."""
     words = text.lower().split()
     if wake_word:
         ww = wake_word.lower()
@@ -70,12 +82,25 @@ def match_command(text: str, wake_word: str, clip_words: list[str],
         if idx is None:
             return None
         words = words[idx + 1:]
+    elif max_words and len(words) > max_words:
+        return None
     for w in words:
         if any(w.startswith(k.lower()) for k in clip_words):
             return "clip"
         if any(w.startswith(k.lower()) for k in marker_words):
             return "marker"
     return None
+
+
+def command_grammar(voice_cfg: dict) -> list[str] | None:
+    """Словарь для Vosk: слова команд + wake_word + [unk]. None = свободная речь."""
+    words = [w.lower() for w in voice_cfg.get("grammar", [])]
+    if not words:
+        return None
+    ww = voice_cfg.get("wake_word", "").lower()
+    if ww and ww not in words:
+        words.insert(0, ww)
+    return list(dict.fromkeys(words)) + ["[unk]"]
 
 
 def find_device(spec: str):
@@ -122,10 +147,11 @@ class MicListener:
         self._last_cmd = 0.0
         self.recognizer = None
         if voice_cfg["enabled"]:
-            self.recognizer = self._load_vosk(voice_cfg["model_path"])
+            self.recognizer = self._load_vosk(voice_cfg["model_path"],
+                                              command_grammar(voice_cfg))
 
     @staticmethod
-    def _load_vosk(model_path: str):
+    def _load_vosk(model_path: str, grammar: list[str] | None):
         from vosk import KaldiRecognizer, Model, SetLogLevel
         SetLogLevel(-1)
         if not Path(model_path).exists():
@@ -133,7 +159,13 @@ class MicListener:
                 f"Модель Vosk не найдена: {model_path}. Запусти setup.bat "
                 f"или скачай vosk-model-small-ru-0.22 в папку models/")
         print("[voice] загружаю модель распознавания…")
-        return KaldiRecognizer(Model(model_path), SAMPLE_RATE)
+        model = Model(model_path)
+        if grammar:
+            # распознаём только слова команд, всё остальное станет [unk]:
+            # точнее и быстрее, чем свободная речь
+            print(f"[voice] режим команд: {', '.join(grammar[:-1])}")
+            return KaldiRecognizer(model, SAMPLE_RATE, json.dumps(grammar, ensure_ascii=False))
+        return KaldiRecognizer(model, SAMPLE_RATE)
 
     def _callback(self, indata, frames, t, status):
         try:
@@ -149,12 +181,13 @@ class MicListener:
             self.on_loud()
         if self.recognizer and self.recognizer.AcceptWaveform(block.tobytes()):
             text = json.loads(self.recognizer.Result()).get("text", "")
-            if not text:
+            if not text or all(w == "[unk]" for w in text.split()):
                 return
             if self.on_text:
                 self.on_text(text)
             kind = match_command(text, self.vc["wake_word"],
-                                 self.vc["clip_words"], self.vc["marker_words"])
+                                 self.vc["clip_words"], self.vc["marker_words"],
+                                 self.vc["max_command_words"])
             now = time.time()
             if kind and now - self._last_cmd >= self.vc["debounce_seconds"]:
                 self._last_cmd = now

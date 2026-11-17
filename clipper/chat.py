@@ -28,6 +28,8 @@ def parse_line(line: str) -> ChatMessage | None:
     if command != "PRIVMSG":
         return None
     _channel, _, text = rest.partition(" :")
+    if text.startswith("\x01ACTION ") and text.endswith("\x01"):  # сообщение через /me
+        text = text[len("\x01ACTION "):-1]
     user = tags.get("display-name") or prefix.split("!", 1)[0]
     badges = tags.get("badges", "")
     is_mod = (tags.get("mod") == "1" or "broadcaster/" in badges

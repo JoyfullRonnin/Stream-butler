@@ -87,6 +87,10 @@ class MomentDetector:
     def add_loud(self, t: float | None = None) -> None:
         self._last_loud = time.time() if t is None else t
 
+    def note_trigger(self, t: float) -> None:
+        """Клип уже сделан другим способом (голос, чат): запускаем кулдаун."""
+        self._last_trigger = max(self._last_trigger, t)
+
     # --- оценка ---------------------------------------------------------
     def _ratio_score(self, count: int, cur_rate: float, base_rate: float,
                      min_count: int, floor: float) -> tuple[float, float]:

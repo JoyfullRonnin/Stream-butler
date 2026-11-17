@@ -11,11 +11,72 @@ from .audio import MicListener
 from .chat import run_chat
 from .detector import MomentDetector
 from .events import ChatMessage, Trigger
+from .feedback import play_sound
 from .obs import OBS, rename_replay
 from .twitch import TwitchAPI, fmt_hms, uptime_seconds
 
 CSV_FIELDS = ["time", "kind", "source", "reason", "stream_time",
               "obs_record_time", "replay_file", "twitch_clip"]
+
+
+class TriggerMerger:
+    """Склеивает почти одновременные триггеры, чтобы не было дубликатов.
+
+    Клип, пришедший в пределах merge_seconds после другого клипа, пропускается.
+    Маркер пропускается, если недавно уже был клип или маркер (клип и так
+    ставит маркер).
+    """
+
+    def __init__(self, merge_seconds: float):
+        self.merge = merge_seconds
+        self._last = {"clip": -1e9, "marker": -1e9}
+
+    def accept(self, trig: Trigger) -> bool:
+        recent = [self._last["clip"]]
+        if trig.kind == "marker":
+            recent.append(self._last["marker"])
+        if any(trig.at - t < self.merge for t in recent):
+            return False
+        self._last[trig.kind] = trig.at
+        return True
+
+
+class CsvLog:
+    """markers.csv. Если файл занят (открыт в Excel), строки копятся в памяти
+    и дописываются при следующей удачной попытке или при выходе."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.pending: list[dict] = []
+
+    def _write(self, rows: list[dict], path: Path) -> None:
+        new = not path.exists()
+        with path.open("a", newline="", encoding="utf-8-sig") as f:
+            w = csv.DictWriter(f, fieldnames=CSV_FIELDS)
+            if new:
+                w.writeheader()
+            w.writerows(rows)
+
+    def add(self, row: dict) -> None:
+        self.pending.append(row)
+        try:
+            self._write(self.pending, self.path)
+            self.pending.clear()
+        except PermissionError:
+            print(f"    {self.path} занят (открыт в Excel?). Запись отложена, "
+                  f"в очереди: {len(self.pending)}")
+
+    def close(self) -> None:
+        if not self.pending:
+            return
+        try:
+            self._write(self.pending, self.path)
+        except PermissionError:
+            alt = self.path.with_name(
+                f"{self.path.stem}-{datetime.now():%Y%m%d-%H%M%S}{self.path.suffix}")
+            self._write(self.pending, alt)
+            print(f"{self.path} занят, несохранённые строки записаны в {alt}")
+        self.pending.clear()
 
 
 class App:
@@ -24,10 +85,12 @@ class App:
         self.obs = OBS(cfg["obs"]["host"], cfg["obs"]["port"], cfg["obs"]["password"])
         self.twitch: TwitchAPI | None = None
         self.detector = MomentDetector(cfg["auto"])
+        self.merger = TriggerMerger(cfg["triggers"]["merge_seconds"])
         self.queue: asyncio.Queue[Trigger] = asyncio.Queue()
         self.loop: asyncio.AbstractEventLoop | None = None
         self.app_started = time.time()
-        self.log_path = Path(cfg["output"]["log_file"])
+        self.log = CsvLog(Path(cfg["output"]["log_file"]))
+        self._tasks: set[asyncio.Task] = set()
 
     # --- приём событий из других потоков ---------------------------------
     def submit(self, trig: Trigger) -> None:
@@ -63,55 +126,94 @@ class App:
     async def _trigger_loop(self) -> None:
         while True:
             trig = await self.queue.get()
-            asyncio.create_task(self._handle(trig))
+            if not self.merger.accept(trig):
+                print(f"[{trig.source}] {trig.kind} пропущен: только что уже сохраняли")
+                continue
+            if trig.kind == "clip":
+                # ручной клип сбрасывает кулдаун авто-клипов, чтобы не было дубля
+                self.detector.note_trigger(trig.at)
+            play_sound(self.cfg["feedback"])
+            task = asyncio.create_task(self._handle(trig))
+            self._tasks.add(task)
+            task.add_done_callback(self._tasks.discard)
 
     async def _handle(self, trig: Trigger) -> None:
-        label = "КЛИП" if trig.kind == "clip" else "МАРКЕР"
-        print(f"\n>>> {label} [{trig.source}] {trig.reason}")
-        row = {"time": datetime.fromtimestamp(trig.at).strftime("%Y-%m-%d %H:%M:%S"),
-               "kind": trig.kind, "source": trig.source, "reason": trig.reason}
+        try:
+            await self._handle_inner(trig)
+        except Exception as e:  # одна ошибка не должна ронять остальные
+            print(f"    ошибка при обработке {trig.kind} [{trig.source}]: {e!r}")
 
+    async def _twitch_part(self, trig: Trigger, row: dict) -> asyncio.Task | None:
+        """Маркер и (по желанию) клип на Twitch. Ошибки сети не мешают OBS."""
+        if not self.twitch:
+            return None
         stream_pos = None
         clip_task = None
-        if self.twitch:
+        try:
             if self.cfg["twitch"]["create_markers"]:
                 stream_pos = await self.twitch.create_marker(f"[{trig.source}] {trig.reason}")
             if stream_pos is None:
                 stream_pos = uptime_seconds(await self.twitch.stream_started_at())
             if trig.kind == "clip" and self.cfg["twitch"]["create_clips"]:
                 clip_task = asyncio.create_task(self.twitch.create_clip())
+        except Exception as e:
+            print(f"    Twitch недоступен ({e!r}), маркер не поставлен")
         row["stream_time"] = fmt_hms(stream_pos)
+        return clip_task
+
+    async def _handle_inner(self, trig: Trigger) -> None:
+        label = "КЛИП" if trig.kind == "clip" else "МАРКЕР"
+        print(f"\n>>> {label} [{trig.source}] {trig.reason}")
+        row = {"time": datetime.fromtimestamp(trig.at).strftime("%Y-%m-%d %H:%M:%S"),
+               "kind": trig.kind, "source": trig.source, "reason": trig.reason}
+
+        clip_task = await self._twitch_part(trig, row)
 
         row["obs_record_time"] = await asyncio.to_thread(self.obs.record_timecode) or ""
         if self.cfg["obs"]["record_chapters"] and row["obs_record_time"]:
             await asyncio.to_thread(self.obs.add_chapter, f"{trig.source}: {trig.reason}"[:60])
 
         if trig.kind == "clip":
-            await asyncio.sleep(self.cfg["obs"]["replay_seconds_after"])
-            try:
-                path = await asyncio.to_thread(self.obs.save_replay)
-                if path and self.cfg["obs"]["rename_replays"]:
-                    path = await asyncio.to_thread(rename_replay, path, trig.source)
-                row["replay_file"] = path or ""
-                print(f"    сохранено: {path}" if path else "    OBS не вернул файл повтора")
-            except Exception as e:
-                print(f"    OBS: не удалось сохранить повтор ({e})")
+            await self._save_replay(trig, row)
             if clip_task:
-                row["twitch_clip"] = await clip_task or ""
-                if row["twitch_clip"]:
+                try:
+                    row["twitch_clip"] = await clip_task or ""
+                except Exception as e:
+                    print(f"    Twitch-клип не создан ({e!r})")
+                if row.get("twitch_clip"):
                     print(f"    Twitch-клип: {row['twitch_clip']}")
+        else:
+            await self._flash()
 
-        if row["stream_time"]:
+        if row.get("stream_time"):
             print(f"    время эфира: {row['stream_time']}")
-        self._log(row)
+        self.log.add(row)
 
-    def _log(self, row: dict) -> None:
-        new = not self.log_path.exists()
-        with self.log_path.open("a", newline="", encoding="utf-8-sig") as f:
-            w = csv.DictWriter(f, fieldnames=CSV_FIELDS)
-            if new:
-                w.writeheader()
-            w.writerow(row)
+    async def _save_replay(self, trig: Trigger, row: dict) -> None:
+        if self.cfg["obs"]["start_replay_buffer"]:
+            # OBS могли запустить позже программы: буфер тогда выключен
+            try:
+                if await asyncio.to_thread(self.obs.ensure_replay_buffer):
+                    print("    буфер повтора был выключен, включил. Этот клип будет коротким")
+            except Exception:
+                pass  # сообщение об ошибке будет ниже, при сохранении
+        await asyncio.sleep(self.cfg["obs"]["replay_seconds_after"])
+        try:
+            path = await asyncio.to_thread(self.obs.save_replay)
+            if path and self.cfg["obs"]["rename_replays"]:
+                path = await asyncio.to_thread(rename_replay, path, trig.source)
+            row["replay_file"] = path or ""
+            print(f"    сохранено: {path}" if path else "    OBS не вернул файл повтора")
+            if path:
+                await self._flash()
+        except Exception as e:
+            print(f"    OBS: не удалось сохранить повтор ({e})")
+
+    async def _flash(self) -> None:
+        fb = self.cfg["feedback"]
+        if fb["obs_source"]:
+            await asyncio.to_thread(self.obs.flash_source, fb["obs_source"],
+                                    fb["obs_source_seconds"])
 
     # --- запуск -----------------------------------------------------------
     async def run(self) -> None:
@@ -154,5 +256,6 @@ class App:
         finally:
             if mic:
                 mic.stop()
+            self.log.close()
             if self.twitch:
                 await self.twitch.close()

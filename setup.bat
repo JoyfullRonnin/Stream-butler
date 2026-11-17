@@ -9,9 +9,24 @@ if errorlevel 1 (
   exit /b 1
 )
 
+rem Свежие версии Python (3.13+) могут ещё не иметь готовых сборок numpy/vosk,
+rem поэтому берём проверенную: 3.12, затем 3.11.
+set "PYVER="
+for %%v in (3.12 3.11) do (
+  if not defined PYVER (
+    py -%%v -c "pass" >nul 2>nul && set "PYVER=%%v"
+  )
+)
+if not defined PYVER (
+  echo Нужен Python 3.11 или 3.12. Установи его с python.org и запусти setup.bat снова.
+  pause
+  exit /b 1
+)
+
 if not exist .venv (
-  echo Создаю виртуальное окружение...
-  py -3 -m venv .venv
+  echo Создаю виртуальное окружение на Python %PYVER%...
+  py -%PYVER% -m venv .venv
+  if errorlevel 1 ( pause & exit /b 1 )
 )
 call .venv\Scripts\activate.bat
 python -m pip install --upgrade pip >nul

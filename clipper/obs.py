@@ -69,6 +69,29 @@ class OBS:
         except Exception:
             return None
 
+    def flash_source(self, name: str, seconds: float) -> bool:
+        """Показать источник (например, текст «Клип сохранён») в текущей сцене
+        на несколько секунд. Источник должен быть добавлен в эту сцену и скрыт."""
+        def find(c):
+            scene = c.send("GetCurrentProgramScene", raw=True)["currentProgramSceneName"]
+            item = c.send("GetSceneItemId", {"sceneName": scene, "sourceName": name},
+                          raw=True)["sceneItemId"]
+            return scene, item
+
+        def set_enabled(scene, item, on):
+            self._call(lambda c: c.send("SetSceneItemEnabled", {
+                "sceneName": scene, "sceneItemId": item, "sceneItemEnabled": on}))
+
+        try:
+            scene, item = self._call(find)
+            set_enabled(scene, item, True)
+            time.sleep(seconds)
+            set_enabled(scene, item, False)
+            return True
+        except Exception as e:
+            print(f"    OBS: источник «{name}» не найден в текущей сцене ({e})")
+            return False
+
     def add_chapter(self, name: str) -> bool:
         """Глава в записи (OBS 30.2+, только формат Hybrid MP4)."""
         try:
