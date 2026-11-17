@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+models/
+config.toml
+twitch_tokens.json
+markers.csv

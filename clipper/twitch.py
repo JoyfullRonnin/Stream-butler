@@ -1,0 +1,163 @@
+"""Twitch: вход через Device Code Flow (без секрета), маркеры и клипы через Helix API."""
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+import webbrowser
+from datetime import datetime, timezone
+from pathlib import Path
+
+import httpx
+
+SCOPES = "channel:manage:broadcast clips:edit"
+ID_URL = "https://id.twitch.tv/oauth2"
+HELIX = "https://api.twitch.tv/helix"
+
+
+class TwitchError(Exception):
+    pass
+
+
+class TwitchAuth:
+    def __init__(self, client_id: str, token_file: str):
+        self.client_id = client_id
+        self.path = Path(token_file)
+        self.tokens: dict = {}
+        if self.path.exists():
+            self.tokens = json.loads(self.path.read_text("utf-8"))
+
+    def _save(self) -> None:
+        self.path.write_text(json.dumps(self.tokens, indent=2), "utf-8")
+
+    @property
+    def access_token(self) -> str | None:
+        return self.tokens.get("access_token")
+
+    async def device_login(self, http: httpx.AsyncClient) -> None:
+        r = await http.post(f"{ID_URL}/device",
+                            data={"client_id": self.client_id, "scopes": SCOPES})
+        if r.status_code != 200:
+            raise TwitchError(f"Не удалось начать вход: {r.text}")
+        d = r.json()
+        print("\n=== Вход в Twitch ===")
+        print(f"Открой {d['verification_uri']} и подтверди код: {d['user_code']}")
+        try:
+            webbrowser.open(d["verification_uri"])
+        except Exception:
+            pass
+        interval = d.get("interval", 5)
+        deadline = time.time() + d.get("expires_in", 1800)
+        while time.time() < deadline:
+            await asyncio.sleep(interval)
+            r = await http.post(f"{ID_URL}/token", data={
+                "client_id": self.client_id, "scopes": SCOPES,
+                "device_code": d["device_code"],
+                "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+            })
+            if r.status_code == 200:
+                self.tokens = r.json()
+                self._save()
+                print("Вход выполнен, токен сохранён.\n")
+                return
+            msg = r.json().get("message", "")
+            if "pending" not in msg:
+                raise TwitchError(f"Вход не удался: {msg}")
+        raise TwitchError("Время на подтверждение кода истекло")
+
+    async def refresh(self, http: httpx.AsyncClient) -> bool:
+        rt = self.tokens.get("refresh_token")
+        if not rt:
+            return False
+        r = await http.post(f"{ID_URL}/token", data={
+            "client_id": self.client_id, "grant_type": "refresh_token",
+            "refresh_token": rt,
+        })
+        if r.status_code != 200:
+            return False
+        self.tokens = r.json()
+        self._save()
+        return True
+
+    async def validate(self, http: httpx.AsyncClient) -> dict | None:
+        if not self.access_token:
+            return None
+        r = await http.get(f"{ID_URL}/validate",
+                           headers={"Authorization": f"OAuth {self.access_token}"})
+        return r.json() if r.status_code == 200 else None
+
+
+class TwitchAPI:
+    def __init__(self, client_id: str, token_file: str):
+        self.client_id = client_id
+        self.auth = TwitchAuth(client_id, token_file)
+        self.http = httpx.AsyncClient(timeout=10)
+        self.user_id: str | None = None
+        self.login: str | None = None
+        self._started_at: datetime | None = None
+        self._started_checked = 0.0
+
+    async def start(self, interactive: bool = True) -> None:
+        info = await self.auth.validate(self.http)
+        if not info and await self.auth.refresh(self.http):
+            info = await self.auth.validate(self.http)
+        if not info:
+            if not interactive:
+                raise TwitchError("Нет входа в Twitch. Запусти: python -m clipper --auth")
+            await self.auth.device_login(self.http)
+            info = await self.auth.validate(self.http)
+        if not info:
+            raise TwitchError("Токен Twitch недействителен")
+        self.user_id, self.login = info["user_id"], info["login"]
+        print(f"[twitch] вход как {self.login}")
+
+    async def close(self) -> None:
+        await self.http.aclose()
+
+    async def _req(self, method: str, path: str, **kw) -> httpx.Response:
+        for attempt in range(2):
+            headers = {"Authorization": f"Bearer {self.auth.access_token}",
+                       "Client-Id": self.client_id}
+            r = await self.http.request(method, f"{HELIX}{path}", headers=headers, **kw)
+            if r.status_code == 401 and attempt == 0 and await self.auth.refresh(self.http):
+                continue
+            return r
+        return r
+
+    async def create_marker(self, description: str) -> int | None:
+        """Маркер на VOD. Работает только во время эфира. Возвращает секунду эфира."""
+        r = await self._req("POST", "/streams/markers",
+                            json={"user_id": self.user_id, "description": description[:140]})
+        if r.status_code != 200:
+            print(f"[twitch] маркер не создан: {r.json().get('message', r.text)}")
+            return None
+        return r.json()["data"][0].get("position_seconds")
+
+    async def create_clip(self) -> str | None:
+        r = await self._req("POST", "/clips", params={"broadcaster_id": self.user_id})
+        if r.status_code != 202:
+            print(f"[twitch] клип не создан: {r.json().get('message', r.text)}")
+            return None
+        return r.json()["data"][0].get("edit_url")
+
+    async def stream_started_at(self) -> datetime | None:
+        if time.time() - self._started_checked > 60:
+            self._started_checked = time.time()
+            r = await self._req("GET", "/streams", params={"user_id": self.user_id})
+            data = r.json().get("data", []) if r.status_code == 200 else []
+            self._started_at = (datetime.fromisoformat(data[0]["started_at"].replace("Z", "+00:00"))
+                                if data else None)
+        return self._started_at
+
+
+def fmt_hms(seconds: float | int | None) -> str:
+    if seconds is None:
+        return ""
+    s = int(seconds)
+    return f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}"
+
+
+def uptime_seconds(started: datetime | None) -> float | None:
+    if not started:
+        return None
+    return (datetime.now(timezone.utc) - started).total_seconds()

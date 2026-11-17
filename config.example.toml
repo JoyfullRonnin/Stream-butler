@@ -1,0 +1,50 @@
+# Скопируй этот файл в config.toml и поправь под себя.
+# Всё, что не указано, берётся из значений по умолчанию (clipper/config.py).
+
+[obs]
+host = "localhost"
+port = 4455
+password = ""                # OBS -> Инструменты -> Настройки WebSocket-сервера
+start_replay_buffer = true   # сам включит буфер повтора при запуске
+replay_seconds_after = 5     # ждать N сек после момента, чтобы в клип попала реакция
+rename_replays = true        # добавлять к имени файла [voice] / [auto] / [chat]
+record_chapters = true       # главы в записи (OBS 30.2+, формат Hybrid MP4)
+
+[twitch]
+client_id = ""               # см. README: dev.twitch.tv -> Register Your Application
+channel = ""                 # пусто = твой канал после входа
+create_markers = true        # маркер на VOD Twitch (только во время эфира)
+create_clips = false         # ещё и клип на самом Twitch
+
+[voice]
+enabled = true
+model_path = "models/vosk-model-small-ru-0.22"
+device = ""                  # пусто = микрофон по умолчанию; номер или часть имени
+wake_word = ""               # например "бот": тогда срабатывает только «бот, клип»
+clip_words = ["клип"]        # сравнение по началу слова: «клипни», «клипа» тоже
+marker_words = ["маркер", "метк"]
+
+[chat]
+enabled = true
+commands_clip = ["!clip", "!клип"]
+commands_marker = ["!marker", "!маркер"]
+commands_mods_only = true    # команды принимаются только от тебя и модеров
+
+[auto]
+enabled = true
+threshold = 1.0              # меньше = больше клипов
+cooldown_seconds = 45        # минимум между авто-клипами
+chat_spike_ratio = 3.0       # чат в X раз активнее обычного = максимум баллов
+loud_db_over_baseline = 10   # на сколько dB громче обычной речи считается «крик»
+# свои эмоуты канала можно дописать сюда
+hype_emotes = ["KEKW", "LUL", "LULW", "OMEGALUL", "PogChamp", "Pog", "POGGERS",
+               "PogU", "monkaS", "WutFace", "Kreygasm", "EZ", "+++",
+               "ахах", "хаха", "ору", "жесть", "кек", "лол", "имба", "вау"]
+
+[auto.weights]
+chat = 0.6
+emotes = 0.5
+loud = 0.5
+
+[output]
+log_file = "markers.csv"     # таблица всех моментов с таймкодами (открывается в Excel)

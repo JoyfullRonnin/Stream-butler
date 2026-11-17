@@ -1,0 +1,88 @@
+"""Загрузка настроек из config.toml с разумными значениями по умолчанию."""
+from __future__ import annotations
+
+import copy
+import tomllib
+from pathlib import Path
+
+DEFAULTS: dict = {
+    "obs": {
+        "host": "localhost",
+        "port": 4455,
+        "password": "",
+        "start_replay_buffer": True,
+        # сколько секунд подождать после момента, прежде чем сохранить буфер,
+        # чтобы в клип попала и реакция
+        "replay_seconds_after": 5,
+        "rename_replays": True,
+        "record_chapters": True,
+    },
+    "twitch": {
+        "client_id": "",
+        "channel": "",
+        "create_markers": True,
+        "create_clips": False,
+        "token_file": "twitch_tokens.json",
+    },
+    "voice": {
+        "enabled": True,
+        "model_path": "models/vosk-model-small-ru-0.22",
+        "device": "",
+        "wake_word": "",
+        "clip_words": ["клип"],
+        "marker_words": ["маркер", "метк"],
+        "debounce_seconds": 3,
+    },
+    "chat": {
+        "enabled": True,
+        "commands_clip": ["!clip", "!клип"],
+        "commands_marker": ["!marker", "!маркер"],
+        "commands_mods_only": True,
+    },
+    "auto": {
+        "enabled": True,
+        "threshold": 1.0,
+        "cooldown_seconds": 45,
+        "chat_window_seconds": 10,
+        "chat_baseline_seconds": 300,
+        "chat_spike_ratio": 3.0,
+        "chat_min_messages": 5,
+        "chat_min_baseline_rate": 0.2,
+        "emote_min_hits": 4,
+        "emote_min_baseline_rate": 0.05,
+        "hype_emotes": [
+            "KEKW", "LUL", "LULW", "OMEGALUL", "PogChamp", "Pog", "POGGERS",
+            "PogU", "monkaS", "WutFace", "Kreygasm", "EZ", "+++",
+            "ахах", "хаха", "ору", "жесть", "кек", "лол", "имба", "вау",
+        ],
+        "loud_db_over_baseline": 10,
+        "loud_min_db": -30,
+        "loud_min_seconds": 0.6,
+        "loud_recent_seconds": 6,
+        "weights": {"chat": 0.6, "emotes": 0.5, "loud": 0.5},
+    },
+    "output": {
+        "log_file": "markers.csv",
+    },
+}
+
+
+def _merge(base: dict, override: dict) -> dict:
+    out = copy.deepcopy(base)
+    for k, v in override.items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def load_config(path: str | Path = "config.toml") -> dict:
+    p = Path(path)
+    if not p.exists():
+        print(f"[config] {p} не найден, использую настройки по умолчанию "
+              f"(скопируй config.example.toml в config.toml)")
+        return copy.deepcopy(DEFAULTS)
+    with p.open("rb") as f:
+        user = tomllib.load(f)
+    return _merge(DEFAULTS, user)
