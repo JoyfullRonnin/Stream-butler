@@ -203,7 +203,7 @@ class App:
             print(f"    Twitch-клип создаётся: {row['twitch_clip']}")
         return clip
 
-    async def _twitch_clip_confirm(self, clip: dict, row: dict) -> None:
+    async def _twitch_clip_confirm(self, clip: dict, row: dict, trig: Trigger) -> None:
         try:
             url = await self.twitch.wait_clip(clip["id"])
         except Exception as e:
@@ -212,8 +212,25 @@ class App:
         if url:
             row["twitch_clip"] = url
             print(f"    Twitch-клип готов: {url}")
+            await self._post_clip_to_chat(url, trig)
         else:
             print("    Twitch не подтвердил клип за 60 с, проверь ссылку выше вручную")
+
+    async def _post_clip_to_chat(self, url: str, trig: Trigger) -> None:
+        tc = self.cfg["twitch"]
+        if not tc["post_clip_to_chat"]:
+            return
+        try:
+            msg = tc["chat_message"].format(url=url, source=trig.source, reason=trig.reason)
+        except (KeyError, IndexError, ValueError):
+            msg = f"{tc['chat_message']} {url}"
+        if url not in msg:  # в шаблоне забыли {url}
+            msg = f"{msg} {url}"
+        try:
+            if await self.twitch.send_chat(msg):
+                print("    ссылка отправлена в чат")
+        except Exception as e:
+            print(f"    сообщение в чат не отправлено ({e!r})")
 
     async def _twitch_marker(self, trig: Trigger, row: dict) -> None:
         """Маркер на VOD и время эфира. Ошибки сети не мешают OBS."""
@@ -255,7 +272,7 @@ class App:
             confirm = None
             if clip:
                 await self._flash()
-                confirm = asyncio.create_task(self._twitch_clip_confirm(clip, row))
+                confirm = asyncio.create_task(self._twitch_clip_confirm(clip, row, trig))
             fallback = ("twitch" in targets and not clip
                         and self.cfg["twitch"]["clip_fallback_to_obs"])
             if fallback:

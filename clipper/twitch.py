@@ -10,7 +10,8 @@ from pathlib import Path
 
 import httpx
 
-SCOPES = "channel:manage:broadcast clips:edit"
+# маркеры, клипы и сообщения в чат от имени стримера
+SCOPES = "channel:manage:broadcast clips:edit user:write:chat"
 ID_URL = "https://id.twitch.tv/oauth2"
 HELIX = "https://api.twitch.tv/helix"
 
@@ -101,7 +102,11 @@ class TwitchAPI:
         info = await self.auth.validate(self.http)
         if not info and await self.auth.refresh(self.http):
             info = await self.auth.validate(self.http)
-        if not info:
+        missing = set(SCOPES.split()) - set(info.get("scopes", [])) if info else set()
+        if missing:
+            # программа обновилась и просит новые права (например, писать в чат)
+            print(f"[twitch] у токена нет прав: {', '.join(sorted(missing))}. Нужен повторный вход.")
+        if not info or missing:
             if not interactive:
                 raise TwitchError("Нет входа в Twitch. Запусти: python -m clipper --auth")
             await self.auth.device_login(self.http)
@@ -161,6 +166,21 @@ class TwitchAPI:
             if r.status_code == 200 and r.json().get("data"):
                 return r.json()["data"][0].get("url")
         return None
+
+    async def send_chat(self, message: str) -> bool:
+        """Сообщение в чат своего канала от своего имени (Helix Send Chat Message)."""
+        r = await self._req("POST", "/chat/messages", json={
+            "broadcaster_id": self.user_id, "sender_id": self.user_id,
+            "message": message[:500]})
+        if r.status_code != 200:
+            print(f"[twitch] сообщение в чат не отправлено: {_message(r)}")
+            return False
+        d = r.json()["data"][0]
+        if not d.get("is_sent"):
+            reason = (d.get("drop_reason") or {}).get("message", "без причины")
+            print(f"[twitch] Twitch не пропустил сообщение в чат: {reason}")
+            return False
+        return True
 
     async def stream_started_at(self) -> datetime | None:
         if time.time() - self._started_checked > 60:

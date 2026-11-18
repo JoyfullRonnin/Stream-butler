@@ -20,6 +20,8 @@ auto_clip_target = "obs"     # авто-клипы; клипы на Twitch пу�
 clip_duration = 60           # длина клипа на Twitch, от 5 до 60 секунд
 clip_title = ""              # пусто = заголовок Twitch; можно "{source}: {reason}"
 clip_fallback_to_obs = true  # если Twitch не принял клип (не в эфире, клипы выключены) — сохранить через OBS
+post_clip_to_chat = true     # писать ссылку на готовый клип в чат (от твоего имени)
+chat_message = "Клип: {url}" # {url} — ссылка на клип
 
 [voice]
 enabled = true

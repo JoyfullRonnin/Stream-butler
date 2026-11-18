@@ -29,6 +29,8 @@ DEFAULTS: dict = {
         "clip_duration": 60,          # длина клипа на Twitch, 5..60 с
         "clip_title": "",             # пусто = заголовок Twitch; можно "{source}: {reason}"
         "clip_fallback_to_obs": True, # Twitch не принял клип (не в эфире и т.п.) -> OBS
+        "post_clip_to_chat": True,    # писать ссылку на готовый клип в чат канала
+        "chat_message": "Клип: {url}",  # {url} ссылка; ещё есть {source} и {reason}
         "token_file": "twitch_tokens.json",
     },
     "voice": {

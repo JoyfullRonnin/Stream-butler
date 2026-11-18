@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -287,6 +288,46 @@ class TestTwitchClip(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(url, "https://clips.twitch.tv/Slug")
             await api.close()
 
+    async def _api(self, handler, tmp):
+        api = TwitchAPI("cid", str(Path(tmp) / "t.json"))
+        api.http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        api.user_id = "42"
+        return api
+
+    async def test_send_chat(self):
+        seen = []
+
+        def handler(req):
+            seen.append(json.loads(req.content))
+            msg = seen[-1]["message"]
+            sent = "bad" not in msg
+            return httpx.Response(200, json={"data": [{
+                "message_id": "m", "is_sent": sent,
+                "drop_reason": None if sent else {"code": "x", "message": "AutoMod"}}]})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            api = await self._api(handler, tmp)
+            self.assertTrue(await api.send_chat("Клип: url"))
+            self.assertEqual(seen[0], {"broadcaster_id": "42", "sender_id": "42",
+                                       "message": "Клип: url"})
+            self.assertFalse(await api.send_chat("bad"))
+            await api.close()
+
+    async def test_old_token_without_chat_scope_needs_relogin(self):
+        def handler(req):
+            if req.url.path.endswith("/validate"):
+                return httpx.Response(200, json={
+                    "user_id": "42", "login": "me",
+                    "scopes": ["channel:manage:broadcast", "clips:edit"]})
+            return httpx.Response(400)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            api = await self._api(handler, tmp)
+            api.auth.tokens = {"access_token": "old"}
+            with self.assertRaises(Exception):
+                await api.start(interactive=False)
+            await api.close()
+
     async def test_not_live(self):
         def handler(req):
             return httpx.Response(404, json={"message": "must be broadcasting live"})
@@ -302,6 +343,11 @@ class TestTwitchClip(unittest.IsolatedAsyncioTestCase):
 class _FakeTwitch:
     def __init__(self, ok: bool):
         self.ok = ok
+        self.chat: list[str] = []
+
+    async def send_chat(self, message):
+        self.chat.append(message)
+        return True
 
     async def create_clip(self, duration=30, title=""):
         return {"id": "S", "edit_url": "edit"} if self.ok else None
@@ -328,6 +374,7 @@ class TestAppClipFlow(unittest.IsolatedAsyncioTestCase):
             cfg["output"]["log_file"] = str(Path(tmp) / "m.csv")
             app = App(cfg)
             app.twitch = _FakeTwitch(ok)
+            self.fake = app.twitch
             app.obs.record_timecode = lambda: None
             saved = []
 
@@ -343,6 +390,17 @@ class TestAppClipFlow(unittest.IsolatedAsyncioTestCase):
         saved, rows = await self.run_clip(ok=True)
         self.assertEqual(saved, [])
         self.assertIn("https://clips.twitch.tv/S", rows)
+        self.assertEqual(self.fake.chat, ["Клип: https://clips.twitch.tv/S"])
+
+    async def test_chat_off_and_template_without_url(self):
+        await self.run_clip(ok=True, post_clip_to_chat=False)
+        self.assertEqual(self.fake.chat, [])
+        await self.run_clip(ok=True, chat_message="Новый клип!")
+        self.assertEqual(self.fake.chat, ["Новый клип! https://clips.twitch.tv/S"])
+
+    async def test_no_chat_when_clip_failed(self):
+        await self.run_clip(ok=False)
+        self.assertEqual(self.fake.chat, [])
 
     async def test_twitch_fails_fallback(self):
         saved, _ = await self.run_clip(ok=False)
