@@ -23,27 +23,101 @@ def rms_db(block: np.ndarray) -> float:
     return 20 * math.log10(rms + 1e-9)
 
 
+def apply_gain(block: np.ndarray, gain: float) -> np.ndarray:
+    """Программное усиление int16-блока с обрезкой, чтобы не было переполнения.
+    Действует только внутри скрипта: OBS получает исходный сигнал."""
+    if gain == 1.0:
+        return block
+    return np.clip(block.astype(np.float32) * gain, -32768, 32767).astype(np.int16)
+
+
+class NoiseGate:
+    """Шумовой гейт для распознавания: в паузах между фразами глушит звук,
+    чтобы Vosk не пытался слышать слова в шуме вентилятора и клавиатуры.
+
+    Порог считается сам: уровень фона (10-й перцентиль за 30 с) + open_db.
+    После речи гейт держится открытым hold_seconds, чтобы не съедать концы слов.
+    """
+
+    def __init__(self, open_db: float = 8, hold_seconds: float = 0.4,
+                 attenuation_db: float = -40, history_seconds: float = 30):
+        self.open_db = open_db
+        self.hold_blocks = max(1, round(hold_seconds / BLOCK_SECONDS))
+        self.att = 10 ** (attenuation_db / 20)
+        self.hist: deque[float] = deque(maxlen=int(history_seconds / BLOCK_SECONDS))
+        self._hold = 0
+        self._prev: tuple[np.ndarray, bool] | None = None  # задержка на 1 блок
+        self.is_open = True
+
+    def floor(self) -> float | None:
+        if len(self.hist) < 20:  # первые 2 секунды без гейта
+            return None
+        return float(np.percentile(np.fromiter(self.hist, float), 10))
+
+    def process(self, block: np.ndarray, db: float) -> np.ndarray:
+        """Возвращает блок с задержкой 100 мс: так гейт успевает открыться
+        до начала тихого слова (заглядывает на блок вперёд)."""
+        floor = self.floor()
+        self.hist.append(db)
+        speech = floor is None or db >= floor + self.open_db
+        if speech:
+            self._hold = self.hold_blocks
+            self.is_open = True
+        elif self._hold > 0:
+            self._hold -= 1
+            self.is_open = True
+        else:
+            self.is_open = False
+
+        prev, self._prev = self._prev, (block, self.is_open)
+        if prev is None:
+            return np.zeros_like(block)
+        prev_block, prev_open = prev
+        if prev_open or speech:
+            return prev_block
+        return (prev_block.astype(np.float32) * self.att).astype(np.int16)
+
+
 class LoudnessTracker:
     """Ищет моменты, когда голос заметно громче обычного (крик, смех).
 
-    «Обычный» уровень = 80-й перцентиль громкости за последние 2 минуты,
-    то есть примерно уровень обычной речи, а не тишины.
+    «Обычный» уровень = 80-й перцентиль громкости речи (без пауз)
+    за последние 2 минуты.
     """
 
     def __init__(self, over_db: float, min_db: float, min_seconds: float,
-                 history_seconds: float = 120, adapt_seconds: float = 10):
+                 history_seconds: float = 120, adapt_seconds: float = 30,
+                 adapt_share: float = 0.25):
         self.over_db = over_db
-        self.adapt_seconds = adapt_seconds
         self.min_db = min_db
         self.min_blocks = max(1, round(min_seconds / BLOCK_SECONDS))
         self.hist: deque[float] = deque(maxlen=int(history_seconds / BLOCK_SECONDS))
+        self._recent: deque[bool] = deque(maxlen=int(adapt_seconds / BLOCK_SECONDS))
+        self._recent_loud = 0
+        self.adapt_share = adapt_share
         self._run = 0
         self._fired = False
 
+    VOICE_OVER_FLOOR_DB = 10   # блок громче фона на столько dB считается речью
+    MIN_VOICED_BLOCKS = 30     # ~3 секунды речи, прежде чем ловить крики
+
     def baseline(self) -> float | None:
+        """Уровень обычной речи: 80-й перцентиль только по блокам с речью.
+
+        Паузы между фразами в расчёт не идут, иначе при редкой речи «норма»
+        опускается к тишине и любая фраза кажется криком."""
         if len(self.hist) < 50:  # первые ~5 секунд просто копим историю
             return None
-        return float(np.percentile(np.fromiter(self.hist, float), 80))
+        arr = np.fromiter(self.hist, float)
+        floor, top = np.percentile(arr, [10, 90])
+        if top - floor < self.VOICE_OVER_FLOOR_DB:
+            # уровень почти не меняется: скорее всего, это фоновый шум, и речи
+            # ещё не было. Считать его нормой нельзя, иначе первая фраза = крик
+            return None
+        voiced = arr[arr > floor + self.VOICE_OVER_FLOOR_DB]
+        if voiced.size < self.MIN_VOICED_BLOCKS:
+            return None  # речи пока слишком мало, чтобы понять её обычный уровень
+        return float(np.percentile(voiced, 80))
 
     def feed(self, db: float) -> bool:
         """Возвращает True ровно один раз на каждый громкий эпизод."""
@@ -54,49 +128,116 @@ class LoudnessTracker:
         else:
             self._run = 0
             self._fired = False
-        # Короткие громкие эпизоды (смех, крик) не поднимают «норму», иначе
-        # частые крики делают детектор глухим. Если громко дольше
-        # adapt_seconds, это новая норма (например, подняли усиление микрофона).
-        if loud and self._run * BLOCK_SECONDS < self.adapt_seconds:
-            self.hist.append(base)
-        else:
-            self.hist.append(db)
+        if len(self._recent) == self._recent.maxlen and self._recent[0]:
+            self._recent_loud -= 1
+        self._recent.append(loud)
+        self._recent_loud += loud
+        # Редкие громкие эпизоды (смех, крик) не поднимают «норму», иначе
+        # частые крики делают детектор глухим. Но если «громко» больше
+        # adapt_share времени за последние adapt_seconds, это уже новая норма
+        # (например, подняли усиление микрофона).
+        new_normal = self._recent_loud > self.adapt_share * self._recent.maxlen
+        self.hist.append(base if loud and not new_normal else db)
         if self._run >= self.min_blocks and not self._fired:
             self._fired = True
             return True
         return False
 
 
+def phrase_confidence(result: dict) -> float | None:
+    """Наименьшая уверенность Vosk среди распознанных слов (без [unk]).
+    В режиме команд Vosk всегда выбирает ближайшее слово из списка, поэтому
+    обычная речь иногда превращается в «маркер», но с низкой уверенностью."""
+    confs = [w.get("conf", 1.0) for w in result.get("result", [])
+             if w.get("word") != "[unk]"]
+    return min(confs) if confs else None
+
+
+def command_table(voice_cfg: dict, scenes: dict | None = None) -> dict[str, str]:
+    """Слово команды -> действие: "clip", "marker" или "scene:<имя сцены OBS>"."""
+    table = {w.lower(): "clip" for w in voice_cfg.get("clip_words", [])}
+    table.update({w.lower(): "marker" for w in voice_cfg.get("marker_words", [])})
+    for word, scene in (scenes or {}).items():
+        table.setdefault(word.lower(), f"scene:{scene}")
+    return table
+
+
 def match_command(text: str, wake_word: str, clip_words: list[str],
                   marker_words: list[str], max_words: int = 0) -> str | None:
-    """'клип' / 'маркер' по распознанной фразе. Слова сравниваются по началу
-    (стему): 'клип' ловит 'клипни', 'клипа'; 'метк' ловит 'метку'.
+    """'клип' / 'маркер' по распознанной фразе (обёртка над match_action)."""
+    table = command_table({"clip_words": clip_words, "marker_words": marker_words})
+    return match_action(text, wake_word, table, max_words)
 
+
+def match_action(text: str, wake_word: str, table: dict[str, str],
+                 max_words: int = 0) -> str | None:
+    """Ищет в распознанной фразе слово команды и возвращает действие из table.
+    Слова сравниваются по началу (стему): 'клип' ловит 'клипа'.
+
+    С wake_word команда должна идти сразу за ним: «джарвис клип».
     Без wake_word команда должна быть короткой фразой (не длиннее max_words
     слов), чтобы «вчера смотрел клипы на ютубе» не создавало клип.
     0 = без ограничения."""
+    def kind_of(w: str) -> str | None:
+        for key, action in table.items():
+            if w.startswith(key):
+                return action
+        return None
+
     words = text.lower().split()
     if wake_word:
+        # команда должна идти сразу за словом-активатором: «джарвис клип»
         ww = wake_word.lower()
-        idx = next((i for i, w in enumerate(words) if w.startswith(ww)), None)
-        if idx is None:
-            return None
-        words = words[idx + 1:]
-    elif max_words and len(words) > max_words:
+        for w, nxt in zip(words, words[1:]):
+            if w.startswith(ww) and (kind := kind_of(nxt)):
+                return kind
+        return None
+    if max_words and len(words) > max_words:
         return None
     for w in words:
-        if any(w.startswith(k.lower()) for k in clip_words):
-            return "clip"
-        if any(w.startswith(k.lower()) for k in marker_words):
-            return "marker"
+        if kind := kind_of(w):
+            return kind
     return None
 
 
-def command_grammar(voice_cfg: dict) -> list[str] | None:
-    """Словарь для Vosk: слова команд + wake_word + [unk]. None = свободная речь."""
+_VOCAB_CHECK = r"""
+import json, sys
+from vosk import KaldiRecognizer, Model, SetLogLevel
+SetLogLevel(0)
+KaldiRecognizer(Model(sys.argv[1]), 16000, sys.stdin.buffer.read().decode("utf-8"))
+"""
+
+
+def missing_words(model_path: str, words: list[str]) -> list[str]:
+    """Слова, которых нет в словаре модели. Vosk пишет о них только в stderr
+    своей DLL (у неё на Windows свой stderr, из Python его не перехватить),
+    поэтому проверяем в отдельном процессе."""
+    import re
+    import subprocess
+    import sys
+    try:
+        r = subprocess.run([sys.executable, "-c", _VOCAB_CHECK, model_path],
+                           input=json.dumps(words, ensure_ascii=False).encode("utf-8"),
+                           capture_output=True, timeout=60)
+    except Exception:
+        return []
+    log = r.stderr.decode("utf-8", "replace")
+    return list(dict.fromkeys(re.findall(r"missing in vocabulary: '([^']+)'", log)))
+
+
+def _grammar_recognizer(model, grammar: list[str], model_path: str):
+    from vosk import KaldiRecognizer
+    rec = KaldiRecognizer(model, SAMPLE_RATE, json.dumps(grammar, ensure_ascii=False))
+    return rec, missing_words(model_path, grammar)
+
+
+def command_grammar(voice_cfg: dict, extra_words: list[str] | tuple = ()) -> list[str] | None:
+    """Словарь для Vosk: слова команд + extra_words (слова сцен) + wake_word
+    + [unk]. None = свободная речь."""
     words = [w.lower() for w in voice_cfg.get("grammar", [])]
     if not words:
         return None
+    words += [w.lower() for w in extra_words]
     ww = voice_cfg.get("wake_word", "").lower()
     if ww and ww not in words:
         words.insert(0, ww)
@@ -127,14 +268,18 @@ def list_devices() -> None:
 
 class MicListener:
     """Читает микрофон в отдельном потоке и вызывает колбэки:
-    on_level(db), on_loud(), on_text(text), on_command(kind, text)."""
+    on_level(db), on_loud(), on_text(text), on_command(kind, text).
+    kind: "clip", "marker" или "scene:<имя сцены>"."""
 
     def __init__(self, voice_cfg: dict, auto_cfg: dict, *,
                  on_command: Callable[[str, str], None],
                  on_loud: Callable[[], None] | None = None,
                  on_text: Callable[[str], None] | None = None,
-                 on_level: Callable[[float], None] | None = None):
+                 on_level: Callable[[float], None] | None = None,
+                 scenes: dict | None = None):
         self.vc = voice_cfg
+        self.actions = command_table(voice_cfg, scenes)
+        self.gain = 10 ** (float(voice_cfg.get("gain_db", 0)) / 20)
         self.on_command = on_command
         self.on_loud = on_loud
         self.on_text = on_text
@@ -142,13 +287,15 @@ class MicListener:
         self.loud = LoudnessTracker(auto_cfg["loud_db_over_baseline"],
                                     auto_cfg["loud_min_db"],
                                     auto_cfg["loud_min_seconds"])
+        self.gate = NoiseGate(voice_cfg.get("noise_gate_db", 8)) \
+            if voice_cfg.get("noise_gate") else None
         self._q: queue.Queue[np.ndarray] = queue.Queue(maxsize=200)
         self._stop = threading.Event()
         self._last_cmd = 0.0
         self.recognizer = None
         if voice_cfg["enabled"]:
             self.recognizer = self._load_vosk(voice_cfg["model_path"],
-                                              command_grammar(voice_cfg))
+                                              command_grammar(voice_cfg, list(scenes or {})))
 
     @staticmethod
     def _load_vosk(model_path: str, grammar: list[str] | None):
@@ -163,9 +310,16 @@ class MicListener:
         if grammar:
             # распознаём только слова команд, всё остальное станет [unk]:
             # точнее и быстрее, чем свободная речь
-            print(f"[voice] режим команд: {', '.join(grammar[:-1])}")
-            return KaldiRecognizer(model, SAMPLE_RATE, json.dumps(grammar, ensure_ascii=False))
-        return KaldiRecognizer(model, SAMPLE_RATE)
+            rec, missing = _grammar_recognizer(model, grammar, model_path)
+            known = [w for w in grammar[:-1] if w not in missing]
+            print(f"[voice] режим команд: {', '.join(known)}")
+            if missing:
+                print(f"[voice] ВНИМАНИЕ: модель не знает слова {', '.join(missing)}, "
+                      f"они не будут распознаваться. Убери их из grammar в config.toml")
+        else:
+            rec = KaldiRecognizer(model, SAMPLE_RATE)
+        rec.SetWords(True)  # нужна уверенность по каждому слову
+        return rec
 
     def _callback(self, indata, frames, t, status):
         try:
@@ -174,20 +328,29 @@ class MicListener:
             pass  # обработка не успевает — пропускаем блок
 
     def _process(self, block: np.ndarray) -> None:
+        block = apply_gain(block, self.gain)
         db = rms_db(block)
         if self.on_level:
             self.on_level(db)
         if self.loud.feed(db) and self.on_loud:
             self.on_loud()
+        if self.gate:  # громкость меряем по исходному звуку, гейт только для Vosk
+            block = self.gate.process(block, db)
         if self.recognizer and self.recognizer.AcceptWaveform(block.tobytes()):
-            text = json.loads(self.recognizer.Result()).get("text", "")
+            res = json.loads(self.recognizer.Result())
+            text = res.get("text", "")
             if not text or all(w == "[unk]" for w in text.split()):
                 return
+            conf = phrase_confidence(res)
             if self.on_text:
-                self.on_text(text)
-            kind = match_command(text, self.vc["wake_word"],
-                                 self.vc["clip_words"], self.vc["marker_words"],
-                                 self.vc["max_command_words"])
+                self.on_text(text if conf is None else f"{text} (уверенность {conf:.2f})")
+            kind = match_action(text, self.vc["wake_word"], self.actions,
+                                self.vc["max_command_words"])
+            min_conf = self.vc["min_confidence"]
+            if kind and conf is not None and conf < min_conf:
+                if self.on_text:
+                    self.on_text(f"не принято: уверенность {conf:.2f} < {min_conf}")
+                return
             now = time.time()
             if kind and now - self._last_cmd >= self.vc["debounce_seconds"]:
                 self._last_cmd = now

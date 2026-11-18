@@ -129,16 +129,38 @@ class TwitchAPI:
         r = await self._req("POST", "/streams/markers",
                             json={"user_id": self.user_id, "description": description[:140]})
         if r.status_code != 200:
-            print(f"[twitch] маркер не создан: {r.json().get('message', r.text)}")
+            print(f"[twitch] маркер не создан: {_message(r)}")
             return None
         return r.json()["data"][0].get("position_seconds")
 
-    async def create_clip(self) -> str | None:
-        r = await self._req("POST", "/clips", params={"broadcaster_id": self.user_id})
+    async def create_clip(self, duration: float = 60, title: str = "") -> dict | None:
+        """Запускает создание клипа. Twitch берёт окно примерно 85 с до вызова
+        и 5 с после, а публикует последние `duration` секунд (5..60).
+        Возвращает {"id", "edit_url"} или None (не в эфире, клипы выключены…)."""
+        params = {"broadcaster_id": self.user_id,
+                  "duration": round(min(60.0, max(5.0, float(duration))), 1)}
+        if title:
+            params["title"] = title[:140]
+        r = await self._req("POST", "/clips", params=params)
+        if r.status_code == 400 and title:
+            # заголовок мог не пройти AutoMod: пробуем со стандартным
+            params.pop("title")
+            r = await self._req("POST", "/clips", params=params)
         if r.status_code != 202:
-            print(f"[twitch] клип не создан: {r.json().get('message', r.text)}")
+            print(f"[twitch] клип не создан: {_message(r)}")
             return None
-        return r.json()["data"][0].get("edit_url")
+        return r.json()["data"][0]
+
+    async def wait_clip(self, clip_id: str, timeout: float = 60, every: float = 2) -> str | None:
+        """Клип создаётся асинхронно. Ждём, пока Get Clips его вернёт
+        (по документации Twitch — до 60 с), и отдаём публичную ссылку."""
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            await asyncio.sleep(every)
+            r = await self._req("GET", "/clips", params={"id": clip_id})
+            if r.status_code == 200 and r.json().get("data"):
+                return r.json()["data"][0].get("url")
+        return None
 
     async def stream_started_at(self) -> datetime | None:
         if time.time() - self._started_checked > 60:
@@ -148,6 +170,13 @@ class TwitchAPI:
             self._started_at = (datetime.fromisoformat(data[0]["started_at"].replace("Z", "+00:00"))
                                 if data else None)
         return self._started_at
+
+
+def _message(r: httpx.Response) -> str:
+    try:
+        return r.json().get("message") or r.text
+    except ValueError:
+        return f"HTTP {r.status_code}"
 
 
 def fmt_hms(seconds: float | int | None) -> str:

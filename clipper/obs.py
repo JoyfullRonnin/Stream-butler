@@ -69,6 +69,20 @@ class OBS:
         except Exception:
             return None
 
+    def scene_names(self) -> list[str]:
+        return [s["sceneName"] for s in
+                self._call(lambda c: c.send("GetSceneList", raw=True))["scenes"]]
+
+    def set_scene(self, name: str) -> str:
+        """Переключает программную сцену. Имя сравнивается без учёта регистра.
+        Возвращает точное имя сцены; если такой нет, ValueError со списком."""
+        scenes = self.scene_names()
+        exact = next((s for s in scenes if s.lower() == name.lower()), None)
+        if exact is None:
+            raise ValueError(f"сцены «{name}» нет в OBS. Есть: {', '.join(scenes)}")
+        self._call(lambda c: c.send("SetCurrentProgramScene", {"sceneName": exact}))
+        return exact
+
     def flash_source(self, name: str, seconds: float) -> bool:
         """Показать источник (например, текст «Клип сохранён») в текущей сцене
         на несколько секунд. Источник должен быть добавлен в эту сцену и скрыт."""

@@ -19,6 +19,20 @@ CSV_FIELDS = ["time", "kind", "source", "reason", "stream_time",
               "obs_record_time", "replay_file", "twitch_clip"]
 
 
+CLIP_TARGETS = {"twitch": {"twitch"}, "obs": {"obs"}, "both": {"twitch", "obs"}}
+
+
+def clip_targets(twitch_cfg: dict, source: str) -> set[str]:
+    """Куда сохранять клип: команды (голос, чат) идут в clip_target,
+    авто-клипы в auto_clip_target. Значения: twitch / obs / both."""
+    key = "auto_clip_target" if source == "auto" else "clip_target"
+    value = str(twitch_cfg.get(key, "obs")).lower()
+    if value not in CLIP_TARGETS:
+        print(f"[config] {key} = «{value}» не понят, использую obs")
+        value = "obs"
+    return set(CLIP_TARGETS[value])
+
+
 class TriggerMerger:
     """Склеивает почти одновременные триггеры, чтобы не было дубликатов.
 
@@ -99,7 +113,35 @@ class App:
 
     def _on_voice(self, kind: str, text: str) -> None:
         print(f"[voice] команда «{text}» -> {kind}")
+        if kind.startswith("scene:"):
+            if self.loop:
+                asyncio.run_coroutine_threadsafe(self._switch_scene(kind[6:]), self.loop)
+            return
         self.submit(Trigger(kind, "voice", text))
+
+    async def _switch_scene(self, name: str) -> None:
+        play_sound(self.cfg["feedback"])
+        try:
+            scene = await asyncio.to_thread(self.obs.set_scene, name)
+            print(f">>> СЦЕНА: {scene}")
+        except Exception as e:
+            print(f">>> сцена не переключена: {e}")
+
+    async def _check_scenes(self) -> None:
+        """При запуске: все ли сцены из [scenes] есть в OBS."""
+        wanted = self.cfg["scenes"]
+        if not wanted:
+            return
+        try:
+            have = {s.lower() for s in await asyncio.to_thread(self.obs.scene_names)}
+        except Exception:
+            return  # OBS не подключён, об этом уже сказано выше
+        missing = [f"«{w}» -> «{s}»" for w, s in wanted.items() if s.lower() not in have]
+        if missing:
+            print(f"[obs] ВНИМАНИЕ: в OBS нет сцен для команд: {', '.join(missing)}. "
+                  f"Поправь [scenes] в config.toml")
+        else:
+            print(f"[obs] голосовые сцены: {', '.join(wanted)}")
 
     def _on_loud(self) -> None:
         if self.loop:
@@ -143,23 +185,49 @@ class App:
         except Exception as e:  # одна ошибка не должна ронять остальные
             print(f"    ошибка при обработке {trig.kind} [{trig.source}]: {e!r}")
 
-    async def _twitch_part(self, trig: Trigger, row: dict) -> asyncio.Task | None:
-        """Маркер и (по желанию) клип на Twitch. Ошибки сети не мешают OBS."""
-        if not self.twitch:
+    async def _twitch_clip_create(self, trig: Trigger, row: dict) -> dict | None:
+        """Запрос клипа на Twitch. Возвращает {"id", "edit_url"} или None."""
+        tc = self.cfg["twitch"]
+        try:
+            title = tc["clip_title"].format(source=trig.source, reason=trig.reason) \
+                if tc["clip_title"] else ""
+        except (KeyError, IndexError, ValueError):
+            title = tc["clip_title"]
+        try:
+            clip = await self.twitch.create_clip(tc["clip_duration"], title)
+        except Exception as e:
+            print(f"    Twitch недоступен ({e!r}), клип не создан")
             return None
+        if clip:
+            row["twitch_clip"] = clip.get("edit_url", "")
+            print(f"    Twitch-клип создаётся: {row['twitch_clip']}")
+        return clip
+
+    async def _twitch_clip_confirm(self, clip: dict, row: dict) -> None:
+        try:
+            url = await self.twitch.wait_clip(clip["id"])
+        except Exception as e:
+            url = None
+            print(f"    не удалось проверить клип ({e!r})")
+        if url:
+            row["twitch_clip"] = url
+            print(f"    Twitch-клип готов: {url}")
+        else:
+            print("    Twitch не подтвердил клип за 60 с, проверь ссылку выше вручную")
+
+    async def _twitch_marker(self, trig: Trigger, row: dict) -> None:
+        """Маркер на VOD и время эфира. Ошибки сети не мешают OBS."""
+        if not self.twitch:
+            return
         stream_pos = None
-        clip_task = None
         try:
             if self.cfg["twitch"]["create_markers"]:
                 stream_pos = await self.twitch.create_marker(f"[{trig.source}] {trig.reason}")
             if stream_pos is None:
                 stream_pos = uptime_seconds(await self.twitch.stream_started_at())
-            if trig.kind == "clip" and self.cfg["twitch"]["create_clips"]:
-                clip_task = asyncio.create_task(self.twitch.create_clip())
         except Exception as e:
             print(f"    Twitch недоступен ({e!r}), маркер не поставлен")
         row["stream_time"] = fmt_hms(stream_pos)
-        return clip_task
 
     async def _handle_inner(self, trig: Trigger) -> None:
         label = "КЛИП" if trig.kind == "clip" else "МАРКЕР"
@@ -167,21 +235,35 @@ class App:
         row = {"time": datetime.fromtimestamp(trig.at).strftime("%Y-%m-%d %H:%M:%S"),
                "kind": trig.kind, "source": trig.source, "reason": trig.reason}
 
-        clip_task = await self._twitch_part(trig, row)
+        targets = clip_targets(self.cfg["twitch"], trig.source) if trig.kind == "clip" else set()
+        # клип на Twitch просим сразу: его окно и так заканчивается ~5 с после вызова
+        clip_req = None
+        if "twitch" in targets:
+            if self.twitch:
+                clip_req = asyncio.create_task(self._twitch_clip_create(trig, row))
+            else:
+                print("    вход в Twitch не выполнен (run.bat --auth), клип на Twitch невозможен")
+
+        await self._twitch_marker(trig, row)
 
         row["obs_record_time"] = await asyncio.to_thread(self.obs.record_timecode) or ""
         if self.cfg["obs"]["record_chapters"] and row["obs_record_time"]:
             await asyncio.to_thread(self.obs.add_chapter, f"{trig.source}: {trig.reason}"[:60])
 
         if trig.kind == "clip":
-            await self._save_replay(trig, row)
-            if clip_task:
-                try:
-                    row["twitch_clip"] = await clip_task or ""
-                except Exception as e:
-                    print(f"    Twitch-клип не создан ({e!r})")
-                if row.get("twitch_clip"):
-                    print(f"    Twitch-клип: {row['twitch_clip']}")
+            clip = await clip_req if clip_req else None
+            confirm = None
+            if clip:
+                await self._flash()
+                confirm = asyncio.create_task(self._twitch_clip_confirm(clip, row))
+            fallback = ("twitch" in targets and not clip
+                        and self.cfg["twitch"]["clip_fallback_to_obs"])
+            if fallback:
+                print("    сохраняю клип локально через OBS вместо Twitch")
+            if "obs" in targets or fallback:
+                await self._save_replay(trig, row, flash=not clip)
+            if confirm:
+                await confirm  # в CSV попадёт готовая ссылка на клип
         else:
             await self._flash()
 
@@ -189,7 +271,7 @@ class App:
             print(f"    время эфира: {row['stream_time']}")
         self.log.add(row)
 
-    async def _save_replay(self, trig: Trigger, row: dict) -> None:
+    async def _save_replay(self, trig: Trigger, row: dict, flash: bool = True) -> None:
         if self.cfg["obs"]["start_replay_buffer"]:
             # OBS могли запустить позже программы: буфер тогда выключен
             try:
@@ -204,7 +286,7 @@ class App:
                 path = await asyncio.to_thread(rename_replay, path, trig.source)
             row["replay_file"] = path or ""
             print(f"    сохранено: {path}" if path else "    OBS не вернул файл повтора")
-            if path:
+            if path and flash:
                 await self._flash()
         except Exception as e:
             print(f"    OBS: не удалось сохранить повтор ({e})")
@@ -226,6 +308,7 @@ class App:
                 print("[obs] буфер повтора запущен")
         except Exception as e:
             print(f"[obs] не подключился ({e}). Проверь: Инструменты -> Настройки WebSocket-сервера")
+        await self._check_scenes()
 
         if cfg["twitch"]["client_id"]:
             self.twitch = TwitchAPI(cfg["twitch"]["client_id"], cfg["twitch"]["token_file"])
@@ -247,10 +330,16 @@ class App:
         mic = None
         if cfg["voice"]["enabled"] or cfg["auto"]["enabled"]:
             mic = MicListener(cfg["voice"], cfg["auto"], on_command=self._on_voice,
-                              on_loud=self._on_loud if cfg["auto"]["enabled"] else None)
+                              on_loud=self._on_loud if cfg["auto"]["enabled"] else None,
+                              scenes=cfg["scenes"])
             mic.start()
 
-        print("\nГотово. Говори «клип» / «маркер», или жди авто-клипов. Ctrl+C — выход.\n")
+        ww = cfg["voice"]["wake_word"]
+        say = (lambda w: f"«{ww} {w}»") if ww else (lambda w: f"«{w}»")
+        hints = [say(cfg["voice"]["clip_words"][0]), say(cfg["voice"]["marker_words"][0])]
+        if cfg["scenes"]:
+            hints.append(say(next(iter(cfg["scenes"]))) + " (сцена)")
+        print(f"\nГотово. Говори {', '.join(hints)}. Ctrl+C — выход.\n")
         try:
             await asyncio.gather(*tasks)
         finally:

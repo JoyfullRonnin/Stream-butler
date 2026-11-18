@@ -59,6 +59,7 @@ def _test_mic(cfg: dict) -> None:
         on_loud=lambda: print("\n  >>> ГРОМКИЙ МОМЕНТ"),
         on_text=lambda t: print(f"\n  распознано: {t}"),
         on_level=lambda db: state.__setitem__("db", db),
+        scenes=cfg["scenes"],
     )
     mic.start()
     print("Говори в микрофон. Ctrl+C — выход.\n")
@@ -68,7 +69,10 @@ def _test_mic(cfg: dict) -> None:
             base = mic.loud.baseline()
             bar = "#" * max(0, int((db + 60) / 1.5))
             base_s = f"{base:6.1f}" if base is not None else "   ..."
-            print(f"\r{db:6.1f} dB (норма {base_s}) {bar:<40}", end="", flush=True)
+            gate = ""
+            if mic.gate:
+                gate = "гейт: открыт " if mic.gate.is_open else "гейт: закрыт "
+            print(f"\r{db:6.1f} dB (норма {base_s}) {gate}{bar:<40}", end="", flush=True)
             time.sleep(0.1)
     except KeyboardInterrupt:
         mic.stop()

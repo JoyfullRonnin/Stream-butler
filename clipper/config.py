@@ -21,23 +21,40 @@ DEFAULTS: dict = {
         "client_id": "",
         "channel": "",
         "create_markers": True,
-        "create_clips": False,
+        # куда идут клипы по команде (голос, !clip): twitch / obs / both
+        "clip_target": "twitch",
+        # куда идут авто-клипы. На Twitch каждый клип публичный, поэтому
+        # по умолчанию авто-клипы сохраняются только локально
+        "auto_clip_target": "obs",
+        "clip_duration": 60,          # длина клипа на Twitch, 5..60 с
+        "clip_title": "",             # пусто = заголовок Twitch; можно "{source}: {reason}"
+        "clip_fallback_to_obs": True, # Twitch не принял клип (не в эфире и т.п.) -> OBS
         "token_file": "twitch_tokens.json",
     },
     "voice": {
         "enabled": True,
         "model_path": "models/vosk-model-small-ru-0.22",
         "device": "",
+        "gain_db": 0,  # программное усиление микрофона (только для скрипта, не для OBS)
+        # шумовой гейт перед распознаванием: глушит паузы между фразами
+        "noise_gate": True,
+        "noise_gate_db": 8,  # насколько громче фона должен быть звук, чтобы гейт открылся
         "wake_word": "",
         "clip_words": ["клип"],
         "marker_words": ["маркер", "метк"],
         # Vosk распознаёт только эти слова (плюс wake_word), остальная речь
         # превращается в [unk]. Пустой список = распознавать свободную речь.
-        "grammar": ["клип", "клипни", "клипа", "маркер", "метка", "метку", "поставь"],
+        "grammar": ["клип", "клипа", "маркер", "метка", "метку", "поставь"],
         # без wake_word команда считается, только если фраза не длиннее N слов
         "max_command_words": 3,
+        # команда принимается, только если Vosk уверен в слове не меньше этого
+        # (0..1). Подбирается по --test-mic: уверенность пишется рядом с фразой
+        "min_confidence": 0.5,
         "debounce_seconds": 3,
     },
+    # голосовая смена сцен: слово после wake_word -> имя сцены в OBS
+    # (например {"игра": "Игра"} даёт команду «джарвис игра»)
+    "scenes": {},
     "triggers": {
         # клип/маркер в пределах N секунд после предыдущего считается дублем
         "merge_seconds": 15,
@@ -100,4 +117,9 @@ def load_config(path: str | Path = "config.toml") -> dict:
         return copy.deepcopy(DEFAULTS)
     with p.open("rb") as f:
         user = tomllib.load(f)
-    return _merge(DEFAULTS, user)
+    cfg = _merge(DEFAULTS, user)
+    # старый ключ create_clips = true означал «и OBS, и Twitch»
+    tw = user.get("twitch", {})
+    if tw.get("create_clips") and "clip_target" not in tw:
+        cfg["twitch"]["clip_target"] = "both"
+    return cfg

@@ -2,7 +2,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from clipper.app import CsvLog, TriggerMerger
+import httpx
+
+from clipper.app import CsvLog, TriggerMerger, clip_targets
+from clipper.config import load_config
+from clipper.twitch import TwitchAPI
 from clipper.audio import LoudnessTracker, command_grammar, match_command
 from clipper.chat import parse_line
 from clipper.config import DEFAULTS
@@ -48,12 +52,23 @@ class TestDetector(unittest.TestCase):
         self.assertIsNone(d.check(now=1001))
 
 
+def talk(lt, phrases, speech_db=-30):
+    """Речь как на стриме: фраза 2 с (громкость гуляет ±6 dB), пауза 4 с.
+    Возвращает, сколько раз сработал «громкий момент»."""
+    fired = 0
+    for _ in range(phrases):
+        for i in range(20):
+            fired += lt.feed(speech_db + (-6, -3, 0, 3, 6)[i % 5])
+        for _ in range(40):
+            fired += lt.feed(-60)
+    return fired
+
+
 class TestLoudness(unittest.TestCase):
     def test_spike_fires_once(self):
-        lt = LoudnessTracker(over_db=10, min_db=-30, min_seconds=0.3)
-        for _ in range(100):
-            self.assertFalse(lt.feed(-35))
-        fired = [lt.feed(-15) for _ in range(10)]
+        lt = LoudnessTracker(over_db=10, min_db=-30, min_seconds=0.6)
+        self.assertEqual(talk(lt, 10), 0)
+        fired = [lt.feed(-5) for _ in range(10)]
         self.assertEqual(fired.count(True), 1)
 
 
@@ -70,8 +85,37 @@ class TestVoice(unittest.TestCase):
         cw, mw = ["клип"], ["маркер", "метк"]
         self.assertIsNone(match_command("вчера смотрел клипы на ютубе", "", cw, mw, 3))
         self.assertEqual(match_command("клипни", "", cw, mw, 3), "clip")
-        self.assertEqual(match_command("ну бот давай клип а то уйдёт", "бот", cw, mw, 3),
-                         "clip")  # с wake_word длина не ограничена
+        self.assertEqual(match_command("ну бот клип а то уйдёт", "бот", cw, mw, 3),
+                         "clip")  # с wake_word длина фразы не ограничена
+
+    def test_command_right_after_wake_word(self):
+        cw, mw = ["клип"], ["маркер"]
+        ww = "джарвис"
+        self.assertEqual(match_command("джарвис клип", ww, cw, mw), "clip")
+        self.assertEqual(match_command("джарвис маркер", ww, cw, mw), "marker")
+        self.assertIsNone(match_command("джарвис [unk] клип", ww, cw, mw))
+        self.assertIsNone(match_command("маркер", ww, cw, mw))
+        self.assertIsNone(match_command("клип джарвис", ww, cw, mw))
+        self.assertEqual(match_command("[unk] джарвис маркер [unk]", ww, cw, mw), "marker")
+
+    def test_scene_commands(self):
+        from clipper.audio import command_table, match_action
+        vc = {"clip_words": ["клип"], "marker_words": ["маркер"]}
+        table = command_table(vc, {"игра": "Игра", "Перерыв": "BRB", "клип": "Не важно"})
+        ww = "джарвис"
+        self.assertEqual(match_action("джарвис игра", ww, table), "scene:Игра")
+        self.assertEqual(match_action("джарвис перерыв", ww, table), "scene:BRB")
+        self.assertEqual(match_action("джарвис клип", ww, table), "clip")  # клип важнее
+        self.assertIsNone(match_action("игра", ww, table))
+        g = command_grammar({"grammar": ["клип"], "wake_word": ww}, ["игра", "Перерыв"])
+        self.assertEqual(g, ["джарвис", "клип", "игра", "перерыв", "[unk]"])
+
+    def test_confidence(self):
+        from clipper.audio import phrase_confidence
+        res = {"text": "[unk] маркер", "result": [
+            {"word": "[unk]", "conf": 0.3}, {"word": "маркер", "conf": 0.62}]}
+        self.assertAlmostEqual(phrase_confidence(res), 0.62)
+        self.assertIsNone(phrase_confidence({"text": "клип"}))
 
     def test_grammar(self):
         g = command_grammar({"grammar": ["клип", "Маркер"], "wake_word": "бот"})
@@ -79,26 +123,103 @@ class TestVoice(unittest.TestCase):
         self.assertIsNone(command_grammar({"grammar": [], "wake_word": ""}))
 
 
+class TestBaselineIgnoresPauses(unittest.TestCase):
+    def _talk(self, lt, phrases, speech_db, rng):
+        """Фразы по ~2 с речи (с колебаниями громкости) и паузы по ~4 с."""
+        fired = 0
+        for _ in range(phrases):
+            for _ in range(20):
+                fired += lt.feed(speech_db + rng.uniform(-6, 6))
+            for _ in range(40):
+                fired += lt.feed(-60 + rng.uniform(-2, 2))
+        return fired
+
+    def test_normal_speech_with_pauses_is_not_loud(self):
+        import random
+        rng = random.Random(1)
+        lt = LoudnessTracker(over_db=10, min_db=-30, min_seconds=0.6)
+        self.assertEqual(self._talk(lt, 20, speech_db=-20, rng=rng), 0)
+        self.assertGreater(lt.baseline(), -25)  # норма = речь, а не тишина
+
+    def test_shout_after_speech_is_loud(self):
+        import random
+        rng = random.Random(2)
+        lt = LoudnessTracker(over_db=10, min_db=-30, min_seconds=0.6)
+        self._talk(lt, 10, speech_db=-25, rng=rng)
+        self.assertTrue(any(lt.feed(-5) for _ in range(10)))
+
+    def test_no_speech_yet_no_baseline(self):
+        lt = LoudnessTracker(over_db=10, min_db=-30, min_seconds=0.6)
+        for _ in range(100):
+            lt.feed(-60)
+        for _ in range(10):  # 1 секунда первой фразы
+            self.assertFalse(lt.feed(-20))
+
+
+class TestNoiseGate(unittest.TestCase):
+    def test_mutes_pauses_keeps_speech(self):
+        import numpy as np
+        from clipper.audio import NoiseGate, rms_db
+        rng = np.random.default_rng(0)
+        noise = lambda: (rng.normal(0, 30, 1600)).astype(np.int16)    # ~ -60 dB
+        voice = lambda: (rng.normal(0, 3000, 1600)).astype(np.int16)  # ~ -20 dB
+        g = NoiseGate(open_db=8, hold_seconds=0.2)
+        for _ in range(50):
+            g.process(noise(), rms_db(noise()))
+        out_noise = g.process(b := noise(), rms_db(b))
+        self.assertLess(rms_db(out_noise), -90)  # шум в паузе заглушен
+
+        # первый блок речи выходит с задержкой в 1 блок, но целиком
+        first = voice()
+        g.process(first, rms_db(first))
+        second = voice()
+        out = g.process(second, rms_db(second))
+        self.assertTrue(np.array_equal(out, first))
+
+    def test_lookahead_keeps_word_start(self):
+        import numpy as np
+        from clipper.audio import NoiseGate, rms_db
+        g = NoiseGate(open_db=8)
+        quiet = np.full(1600, 20, dtype=np.int16)
+        for _ in range(50):
+            g.process(quiet, rms_db(quiet))
+        onset = np.full(1600, 40, dtype=np.int16)   # тихое начало слова, ниже порога
+        word = np.full(1600, 3000, dtype=np.int16)
+        g.process(onset, rms_db(onset))
+        out = g.process(word, rms_db(word))
+        self.assertTrue(np.array_equal(out, onset))  # начало не заглушено
+
+
+class TestGain(unittest.TestCase):
+    def test_gain_and_clipping(self):
+        import numpy as np
+        from clipper.audio import apply_gain, rms_db
+        quiet = (np.sin(np.arange(1600) / 5) * 30).astype(np.int16)
+        louder = apply_gain(quiet, 10 ** (30 / 20))
+        self.assertAlmostEqual(rms_db(louder) - rms_db(quiet), 30, delta=0.5)
+        loud = np.full(100, 20000, dtype=np.int16)
+        self.assertEqual(int(apply_gain(loud, 10).max()), 32767)  # без переполнения
+        self.assertIs(apply_gain(quiet, 1.0), quiet)
+
+
 class TestLoudnessBaseline(unittest.TestCase):
     def test_frequent_shouting_keeps_baseline(self):
-        lt = LoudnessTracker(over_db=10, min_db=-30, min_seconds=0.3)
-        for _ in range(200):
-            lt.feed(-35)
+        lt = LoudnessTracker(over_db=10, min_db=-30, min_seconds=0.6)
+        talk(lt, 10)
+        base = lt.baseline()
         fired = 0
-        for _ in range(10):  # 3 с крика, 2 с речи, и так 10 раз
-            fired += sum(lt.feed(-5) for _ in range(30))
-            for _ in range(20):
-                lt.feed(-35)
-        self.assertAlmostEqual(lt.baseline(), -35, delta=0.5)
-        self.assertEqual(fired, 10)  # каждый эпизод замечен
+        for _ in range(10):  # секунда крика, потом обычная фраза, 10 раз подряд
+            fired += sum(lt.feed(-5) for _ in range(10))
+            fired += talk(lt, 1)
+        self.assertAlmostEqual(lt.baseline(), base, delta=1)
+        self.assertEqual(fired, 10)  # каждый крик замечен, обычная речь нет
 
-    def test_long_loud_becomes_new_normal(self):
-        lt = LoudnessTracker(over_db=10, min_db=-30, min_seconds=0.3)
-        for _ in range(200):
-            lt.feed(-35)
-        for _ in range(1200):  # 2 минуты громче на 15 dB
-            lt.feed(-20)
-        self.assertGreater(lt.baseline(), -25)
+    def test_louder_mic_becomes_new_normal(self):
+        lt = LoudnessTracker(over_db=10, min_db=-30, min_seconds=0.6)
+        talk(lt, 10, speech_db=-30)
+        talk(lt, 40, speech_db=-12)  # подняли усиление на 18 dB
+        self.assertGreater(lt.baseline(), -15)
+        self.assertEqual(talk(lt, 10, speech_db=-12), 0)  # речь больше не «крик»
 
 
 class TestMerger(unittest.TestCase):
@@ -119,6 +240,146 @@ class TestMerger(unittest.TestCase):
         self.assertIsNone(d.check(now=1002))  # кулдаун после ручного клипа
         d.add_loud(t=1049)
         self.assertIsNotNone(d.check(now=1050))
+
+
+class TestClipTargets(unittest.TestCase):
+    def test_defaults(self):
+        tw = DEFAULTS["twitch"]
+        self.assertEqual(clip_targets(tw, "voice"), {"twitch"})
+        self.assertEqual(clip_targets(tw, "chat"), {"twitch"})
+        self.assertEqual(clip_targets(tw, "auto"), {"obs"})
+
+    def test_both_and_garbage(self):
+        self.assertEqual(clip_targets({"clip_target": "Both"}, "voice"), {"twitch", "obs"})
+        self.assertEqual(clip_targets({"clip_target": "youtube"}, "voice"), {"obs"})
+
+    def test_legacy_create_clips(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "c.toml"
+            p.write_text("[twitch]\ncreate_clips = true\n", "utf-8")
+            self.assertEqual(load_config(p)["twitch"]["clip_target"], "both")
+            p.write_text("[twitch]\nclip_target = \"obs\"\n", "utf-8")
+            self.assertEqual(load_config(p)["twitch"]["clip_target"], "obs")
+
+
+class TestTwitchClip(unittest.IsolatedAsyncioTestCase):
+    async def test_create_and_confirm(self):
+        calls = []
+
+        def handler(req: httpx.Request) -> httpx.Response:
+            calls.append((req.method, dict(req.url.params)))
+            if req.method == "POST":
+                return httpx.Response(202, json={"data": [
+                    {"id": "Slug", "edit_url": "https://twitch.tv/x/clip/Slug"}]})
+            if len(calls) < 3:  # первый опрос: клип ещё не готов
+                return httpx.Response(200, json={"data": []})
+            return httpx.Response(200, json={"data": [
+                {"id": "Slug", "url": "https://clips.twitch.tv/Slug"}]})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            api = TwitchAPI("cid", str(Path(tmp) / "t.json"))
+            api.http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+            api.user_id = "42"
+            clip = await api.create_clip(duration=99)
+            self.assertEqual(clip["id"], "Slug")
+            self.assertEqual(calls[0][1], {"broadcaster_id": "42", "duration": "60.0"})
+            url = await api.wait_clip("Slug", timeout=5, every=0.01)
+            self.assertEqual(url, "https://clips.twitch.tv/Slug")
+            await api.close()
+
+    async def test_not_live(self):
+        def handler(req):
+            return httpx.Response(404, json={"message": "must be broadcasting live"})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            api = TwitchAPI("cid", str(Path(tmp) / "t.json"))
+            api.http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+            api.user_id = "42"
+            self.assertIsNone(await api.create_clip())
+            await api.close()
+
+
+class _FakeTwitch:
+    def __init__(self, ok: bool):
+        self.ok = ok
+
+    async def create_clip(self, duration=30, title=""):
+        return {"id": "S", "edit_url": "edit"} if self.ok else None
+
+    async def wait_clip(self, clip_id, timeout=60, every=2):
+        return "https://clips.twitch.tv/S"
+
+    async def create_marker(self, d):
+        return 125
+
+    async def stream_started_at(self):
+        return None
+
+
+class TestAppClipFlow(unittest.IsolatedAsyncioTestCase):
+    async def run_clip(self, ok: bool, source="voice", **twitch):
+        from clipper.app import App
+        import copy
+        cfg = copy.deepcopy(DEFAULTS)
+        cfg["twitch"].update(twitch)
+        cfg["feedback"]["sound"] = False
+        cfg["obs"]["record_chapters"] = False
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg["output"]["log_file"] = str(Path(tmp) / "m.csv")
+            app = App(cfg)
+            app.twitch = _FakeTwitch(ok)
+            app.obs.record_timecode = lambda: None
+            saved = []
+
+            async def fake_save(trig, row, flash=True):
+                saved.append(trig.source)
+                row["replay_file"] = "file.mkv"
+            app._save_replay = fake_save
+            await app._handle_inner(Trigger("clip", source, "test"))
+            rows = (Path(tmp) / "m.csv").read_text("utf-8-sig")
+        return saved, rows
+
+    async def test_twitch_ok_no_local(self):
+        saved, rows = await self.run_clip(ok=True)
+        self.assertEqual(saved, [])
+        self.assertIn("https://clips.twitch.tv/S", rows)
+
+    async def test_twitch_fails_fallback(self):
+        saved, _ = await self.run_clip(ok=False)
+        self.assertEqual(saved, ["voice"])
+
+    async def test_twitch_fails_no_fallback(self):
+        saved, _ = await self.run_clip(ok=False, clip_fallback_to_obs=False)
+        self.assertEqual(saved, [])
+
+    async def test_auto_goes_local(self):
+        saved, rows = await self.run_clip(ok=True, source="auto")
+        self.assertEqual(saved, ["auto"])
+        self.assertNotIn("clips.twitch.tv", rows)
+
+    async def test_both(self):
+        saved, rows = await self.run_clip(ok=True, clip_target="both")
+        self.assertEqual(saved, ["voice"])
+        self.assertIn("https://clips.twitch.tv/S", rows)
+
+
+class TestSceneSwitch(unittest.TestCase):
+    def test_set_scene_case_insensitive(self):
+        from clipper.obs import OBS
+        sent = []
+
+        class FakeClient:
+            def send(self, req, data=None, raw=False):
+                sent.append((req, data))
+                if req == "GetSceneList":
+                    return {"scenes": [{"sceneName": "Игра"}, {"sceneName": "BRB"}]}
+
+        o = OBS("x", 1, "")
+        o._cl = FakeClient()
+        self.assertEqual(o.set_scene("brb"), "BRB")
+        self.assertEqual(sent[-1], ("SetCurrentProgramScene", {"sceneName": "BRB"}))
+        with self.assertRaises(ValueError):
+            o.set_scene("Конец")
 
 
 class TestCsvLog(unittest.TestCase):
