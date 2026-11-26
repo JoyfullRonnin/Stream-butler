@@ -1,0 +1,102 @@
+<!doctype html>
+<!--
+  Анимированная надпись «ПОВТОР» для браузерного источника OBS (2560×1440,
+  прозрачный фон). Программа открывает её как file:///…/replay.html?s=15,
+  где s — сколько секунд идёт повтор: по нему тянется полоса внизу и
+  в конце надпись уезжает. Всё в единицах vw, поэтому подходит и для 1920×1080.
+-->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<style>
+  :root{
+    --red:#ff2d55; --red2:#ff7a45; --dark:rgba(10,8,16,.78); --t:15s;
+  }
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;
+    font-family:"Segoe UI Black","Arial Black","Segoe UI",sans-serif}
+
+  /* --- плашка --- */
+  .badge{position:absolute;left:2.4vw;top:2.2vw;display:flex;align-items:stretch;
+    transform:translateX(-140%) skewX(-12deg);filter:drop-shadow(0 .5vw 1.2vw rgba(0,0,0,.55));
+    animation:in .65s cubic-bezier(.2,1.4,.4,1) .15s forwards,
+              out .45s cubic-bezier(.6,0,.9,.4) calc(var(--t) - .55s) forwards}
+  .stripe{width:.55vw;background:linear-gradient(var(--red2),var(--red));margin-right:.35vw;
+    transform:scaleY(0);transform-origin:top;animation:grow .35s ease-out .05s forwards}
+  .box{position:relative;overflow:hidden;display:flex;align-items:center;gap:1.1vw;
+    padding:.85vw 2vw .85vw 1.4vw;background:linear-gradient(100deg,var(--red) 0%,#e0164a 60%,#b80f3c 100%)}
+  .dot{width:1.15vw;height:1.15vw;border-radius:50%;background:#fff;
+    box-shadow:0 0 0 0 rgba(255,255,255,.8);animation:pulse 1.1s ease-out infinite}
+  .label{transform:skewX(12deg);display:flex;flex-direction:column;line-height:1}
+  .word{color:#fff;font-size:3.6vw;letter-spacing:.35vw;font-style:italic;
+    text-shadow:0 .15vw 0 rgba(0,0,0,.25)}
+  .sub{color:rgba(255,255,255,.82);font-family:"Segoe UI",sans-serif;font-weight:700;
+    font-size:.95vw;letter-spacing:.75vw;margin-top:.35vw}
+  .shine{position:absolute;top:-20%;bottom:-20%;width:30%;left:-40%;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);
+    transform:skewX(-20deg);animation:shine 2.6s ease-in-out .8s infinite}
+  .tag{transform:skewX(12deg);align-self:center;margin-left:.6vw;padding:.35vw .7vw;
+    background:var(--dark);color:#fff;font-family:"Segoe UI",sans-serif;font-weight:700;
+    font-size:1vw;letter-spacing:.15vw;border-radius:.2vw;opacity:0;animation:fade .3s ease .7s forwards}
+
+  /* --- рамка «видоискателя» --- */
+  .corner{position:absolute;width:5vw;height:5vw;border:0 solid rgba(255,255,255,.85);
+    opacity:0;animation:corner .6s cubic-bezier(.2,1.2,.4,1) .1s forwards}
+  .tl{left:1.2vw;top:1.2vw;border-left-width:.28vw;border-top-width:.28vw;--dx:-2vw;--dy:-2vw}
+  .tr{right:1.2vw;top:1.2vw;border-right-width:.28vw;border-top-width:.28vw;--dx:2vw;--dy:-2vw}
+  .bl{left:1.2vw;bottom:1.2vw;border-left-width:.28vw;border-bottom-width:.28vw;--dx:-2vw;--dy:2vw}
+  .br{right:1.2vw;bottom:1.2vw;border-right-width:.28vw;border-bottom-width:.28vw;--dx:2vw;--dy:2vw}
+
+  /* --- полоса прогресса и таймер --- */
+  .bar{position:absolute;left:0;right:0;bottom:0;height:.45vw;background:rgba(0,0,0,.45)}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--red2),var(--red));
+    box-shadow:0 0 1vw var(--red);animation:progress var(--t) linear forwards}
+  .time{position:absolute;right:2.4vw;bottom:1.3vw;color:#fff;font-family:"Segoe UI",sans-serif;
+    font-weight:700;font-size:1.25vw;letter-spacing:.1vw;padding:.3vw .8vw;border-radius:.25vw;
+    background:var(--dark);opacity:0;animation:fade .3s ease .6s forwards}
+
+  /* --- вспышка при входе --- */
+  .flash{position:absolute;inset:0;background:#fff;opacity:0;animation:flash .45s ease-out forwards}
+
+  @keyframes in{to{transform:translateX(0) skewX(-12deg)}}
+  @keyframes out{to{transform:translateX(-140%) skewX(-12deg)}}
+  @keyframes grow{to{transform:scaleY(1)}}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,255,255,.8)}100%{box-shadow:0 0 0 1vw rgba(255,255,255,0)}}
+  @keyframes shine{0%{left:-40%}55%,100%{left:130%}}
+  @keyframes fade{to{opacity:1}}
+  @keyframes corner{from{opacity:0;transform:translate(var(--dx),var(--dy))}to{opacity:1;transform:none}}
+  @keyframes progress{to{width:100%}}
+  @keyframes flash{0%{opacity:.35}100%{opacity:0}}
+</style>
+</head>
+<body>
+  <div class="flash"></div>
+  <div class="corner tl"></div><div class="corner tr"></div>
+  <div class="corner bl"></div><div class="corner br"></div>
+
+  <div class="badge">
+    <div class="stripe"></div>
+    <div class="box">
+      <div class="shine"></div>
+      <div class="dot"></div>
+      <div class="label"><span class="word">ПОВТОР</span><span class="sub">REPLAY</span></div>
+    </div>
+    <div class="tag" id="tag">−15 с</div>
+  </div>
+
+  <div class="time" id="time">0:15</div>
+  <div class="bar"><i></i></div>
+
+<script>
+  // s — длительность повтора в секундах (передаёт программа)
+  const s = Math.max(3, parseFloat(new URLSearchParams(location.search).get("s")) || 15);
+  document.documentElement.style.setProperty("--t", s + "s");
+  document.getElementById("tag").textContent = "−" + Math.round(s) + " с";
+  const timeEl = document.getElementById("time"), start = performance.now();
+  (function tick(){
+    const left = Math.max(0, Math.ceil(s - (performance.now() - start) / 1000));
+    timeEl.textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+    if (left > 0) requestAnimationFrame(tick);
+  })();
+</script>
+</body>
+</html>

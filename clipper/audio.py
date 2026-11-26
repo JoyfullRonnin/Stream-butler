@@ -170,11 +170,15 @@ def match_command(text: str, wake_word: str, clip_words: list[str],
 
 
 def match_action(text: str, wake_word: str, table: dict[str, str],
-                 max_words: int = 0) -> str | None:
+                 max_words: int = 0, standalone: bool = False) -> str | None:
     """Ищет в распознанной фразе слово команды и возвращает действие из table.
     Слова сравниваются по началу (стему): 'клип' ловит 'клипа'.
 
     С wake_word команда должна идти сразу за ним: «джарвис клип».
+    standalone: вся фраза между паузами должна быть только «джарвис клип»
+    (допускается один неразборчивый звук [unk]). В режиме команд модель
+    подгоняет обычную речь под слова из списка, и в длинной фразе пара
+    «джарвис + команда» может сложиться случайно — это её отсекает.
     Без wake_word команда должна быть короткой фразой (не длиннее max_words
     слов), чтобы «вчера смотрел клипы на ютубе» не создавало клип.
     0 = без ограничения."""
@@ -186,8 +190,13 @@ def match_action(text: str, wake_word: str, table: dict[str, str],
 
     words = text.lower().split()
     if wake_word:
-        # команда должна идти сразу за словом-активатором: «джарвис клип»
         ww = wake_word.lower()
+        if standalone:
+            real = [w for w in words if w != "[unk]"]
+            if len(real) != 2 or len(words) - len(real) > 1:
+                return None
+            return kind_of(real[1]) if real[0].startswith(ww) else None
+        # команда должна идти сразу за словом-активатором: «джарвис клип»
         for w, nxt in zip(words, words[1:]):
             if w.startswith(ww) and (kind := kind_of(nxt)):
                 return kind
@@ -198,6 +207,59 @@ def match_action(text: str, wake_word: str, table: dict[str, str],
         if kind := kind_of(w):
             return kind
     return None
+
+
+def command_word(text: str, wake_word: str) -> str:
+    """Слово команды из распознанной фразы: следующее после активатора."""
+    words = [w for w in text.lower().split() if w != "[unk]"]
+    if wake_word:
+        for w, nxt in zip(words, words[1:]):
+            if w.startswith(wake_word.lower()):
+                return nxt
+    return words[-1] if words else ""
+
+
+def _similar(a: str, b: str) -> float:
+    from difflib import SequenceMatcher
+    return SequenceMatcher(None, a, b).ratio()
+
+
+def _first_sound(word: str) -> str:
+    """Первый звук слова: «джарвис» и «жадность» оба начинаются на «ж»."""
+    w = word.lower()
+    if w.startswith("дж"):
+        w = w[1:]
+    return {"ш": "ж", "щ": "ж", "ч": "ж"}.get(w[:1], w[:1])
+
+
+def verify_phrase(free_text: str, wake_word: str, cmd: str, min_ratio: float = 0.6) -> bool:
+    """Перепроверка свободным распознаванием (без списка слов).
+
+    Слово команды должно быть услышано уверенно: оно обычное («клип», «повтор»),
+    и свободное распознавание пишет его точно. Активатор — редкое слово, его
+    свободное распознавание часто заменяет на похожее («джарвис» -> «жадность»,
+    «женой»), поэтому для него хватает похожего слова или слова на тот же звук
+    прямо перед командой."""
+    words = free_text.lower().split()
+    if not words:
+        return False
+
+    def like(w: str, t: str) -> bool:
+        return w.startswith(t) or (t.startswith(w) and len(w) >= 3) or _similar(w, t) >= min_ratio
+
+    cmd_at = [i for i, w in enumerate(words) if like(w, cmd.lower())] if cmd else [len(words)]
+    if not cmd_at:
+        return False
+    if not wake_word:
+        return True
+    ww = wake_word.lower()
+    if any(_similar(w, ww) >= min_ratio for w in words):
+        return True
+    # «женой запись повтор»: свободное распознавание может разбить «джарвис»
+    # на два слова, поэтому смотрим два слова перед командой
+    target = _first_sound(ww)
+    return any(_first_sound(words[j]) == target
+               for i in cmd_at for j in range(max(0, i - 2), i))
 
 
 _VOCAB_CHECK = r"""
@@ -237,6 +299,9 @@ def command_grammar(voice_cfg: dict, extra_words: list[str] | tuple = ()) -> lis
     words = [w.lower() for w in voice_cfg.get("grammar", [])]
     if not words:
         return None
+    # слова клипа и маркера нужны всегда, даже если их забыли вписать в grammar
+    words += [w.lower() for w in voice_cfg.get("clip_words", [])]
+    words += [w.lower() for w in voice_cfg.get("marker_words", [])]
     words += [w.lower() for w in extra_words]
     ww = voice_cfg.get("wake_word", "").lower()
     if ww and ww not in words:
@@ -276,9 +341,15 @@ class MicListener:
                  on_loud: Callable[[], None] | None = None,
                  on_text: Callable[[str], None] | None = None,
                  on_level: Callable[[float], None] | None = None,
-                 scenes: dict | None = None):
+                 on_state: Callable[..., None] | None = None,
+                 scenes: dict | None = None,
+                 extra_actions: dict | None = None):
         self.vc = voice_cfg
+        self.on_state = on_state or (lambda ok, err="": None)
         self.actions = command_table(voice_cfg, scenes)
+        # прочие голосовые команды (повтор, тишина, смерть…): слово -> действие
+        for word, action in (extra_actions or {}).items():
+            self.actions.setdefault(word.lower(), action)
         self.gain = 10 ** (float(voice_cfg.get("gain_db", 0)) / 20)
         self.on_command = on_command
         self.on_loud = on_loud
@@ -293,9 +364,17 @@ class MicListener:
         self._stop = threading.Event()
         self._last_cmd = 0.0
         self.recognizer = None
+        self.verifier = None
+        self._free: deque[tuple[float, str]] = deque(maxlen=6)  # что слышит «свободный»
         if voice_cfg["enabled"]:
-            self.recognizer = self._load_vosk(voice_cfg["model_path"],
-                                              command_grammar(voice_cfg, list(scenes or {})))
+            words = list(scenes or {}) + list(extra_actions or {})
+            grammar = command_grammar(voice_cfg, words)
+            self.recognizer, model = self._load_vosk(voice_cfg["model_path"], grammar)
+            if grammar and voice_cfg.get("verify"):
+                # второй распознаватель без списка слов: перепроверяет команды
+                from vosk import KaldiRecognizer
+                self.verifier = KaldiRecognizer(model, SAMPLE_RATE)
+                print("[voice] перепроверка команд свободным распознаванием включена")
 
     @staticmethod
     def _load_vosk(model_path: str, grammar: list[str] | None):
@@ -319,7 +398,7 @@ class MicListener:
         else:
             rec = KaldiRecognizer(model, SAMPLE_RATE)
         rec.SetWords(True)  # нужна уверенность по каждому слову
-        return rec
+        return rec, model
 
     def _callback(self, indata, frames, t, status):
         try:
@@ -336,7 +415,12 @@ class MicListener:
             self.on_loud()
         if self.gate:  # громкость меряем по исходному звуку, гейт только для Vosk
             block = self.gate.process(block, db)
-        if self.recognizer and self.recognizer.AcceptWaveform(block.tobytes()):
+        data = block.tobytes()
+        if self.verifier and self.verifier.AcceptWaveform(data):
+            free = json.loads(self.verifier.Result()).get("text", "")
+            if free:
+                self._free.append((time.time(), free))
+        if self.recognizer and self.recognizer.AcceptWaveform(data):
             res = json.loads(self.recognizer.Result())
             text = res.get("text", "")
             if not text or all(w == "[unk]" for w in text.split()):
@@ -344,33 +428,64 @@ class MicListener:
             conf = phrase_confidence(res)
             if self.on_text:
                 self.on_text(text if conf is None else f"{text} (уверенность {conf:.2f})")
-            kind = match_action(text, self.vc["wake_word"], self.actions,
-                                self.vc["max_command_words"])
-            min_conf = self.vc["min_confidence"]
-            if kind and conf is not None and conf < min_conf:
-                if self.on_text:
-                    self.on_text(f"не принято: уверенность {conf:.2f} < {min_conf}")
+            self._handle_phrase(text, conf)
+
+    def _reject(self, text: str, why: str) -> None:
+        """Отклонённая команда: видно и в тесте микрофона, и в ленте панели."""
+        msg = f"[voice] «{text}» не принято: {why}"
+        if self.on_text:
+            self.on_text(msg)
+        else:
+            print(msg)
+
+    def _handle_phrase(self, text: str, conf: float | None) -> None:
+        vc, ww = self.vc, self.vc["wake_word"]
+        standalone = bool(ww) and vc.get("standalone_command", True)
+        kind = match_action(text, ww, self.actions, vc["max_command_words"], standalone)
+        if not kind:
+            # сказали бы без проверки «отдельной фразой» — объясняем, почему нет
+            if standalone and match_action(text, ww, self.actions, vc["max_command_words"]):
+                self._reject(text, "команда внутри длинной фразы, нужна отдельная фраза")
+            return
+        min_conf = vc["min_confidence"]
+        if conf is not None and conf < min_conf:
+            self._reject(text, f"уверенность {conf:.2f} < {min_conf}")
+            return
+        now = time.time()
+        if self.verifier:
+            heard = " ".join(t for ts, t in self._free if now - ts <= 4)
+            heard += " " + json.loads(self.verifier.PartialResult()).get("partial", "")
+            heard = heard.strip()
+            if not verify_phrase(heard, ww, command_word(text, ww), vc.get("verify_similarity", 0.6)):
+                self._reject(text, f"перепроверка услышала «{heard or '…'}»")
                 return
-            now = time.time()
-            if kind and now - self._last_cmd >= self.vc["debounce_seconds"]:
-                self._last_cmd = now
-                self.on_command(kind, text)
+            if self.on_text:
+                self.on_text(f"перепроверка: «{heard}» — ок")
+            self._free.clear()
+        if now - self._last_cmd >= vc["debounce_seconds"]:
+            self._last_cmd = now
+            self.on_command(kind, text)
 
     def _run(self) -> None:
         import sounddevice as sd
-        device = find_device(self.vc["device"])
-        with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16",
-                            blocksize=BLOCK, device=device, callback=self._callback):
-            print("[mic] микрофон слушается")
-            while not self._stop.is_set():
-                try:
-                    block = self._q.get(timeout=0.5)
-                except queue.Empty:
-                    continue
-                try:
-                    self._process(block)
-                except Exception as e:
-                    print(f"[mic] ошибка обработки: {e}")
+        try:
+            device = find_device(self.vc["device"])
+            with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16",
+                                blocksize=BLOCK, device=device, callback=self._callback):
+                print("[mic] микрофон слушается")
+                self.on_state(True)
+                while not self._stop.is_set():
+                    try:
+                        block = self._q.get(timeout=0.5)
+                    except queue.Empty:
+                        continue
+                    try:
+                        self._process(block)
+                    except Exception as e:
+                        print(f"[mic] ошибка обработки: {e}")
+        except Exception as e:  # микрофон не найден, занят и т.п.
+            print(f"[mic] микрофон не запустился: {e}")
+            self.on_state(False, str(e)[:200])
 
     def start(self) -> threading.Thread:
         th = threading.Thread(target=self._run, name="mic", daemon=True)

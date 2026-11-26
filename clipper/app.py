@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .audio import MicListener
+from .bus import Bus
 from .chat import run_chat
 from .detector import MomentDetector
 from .events import ChatMessage, Trigger
@@ -94,8 +95,17 @@ class CsvLog:
 
 
 class App:
-    def __init__(self, cfg: dict):
+    def __init__(self, cfg: dict, bus: Bus | None = None, interactive_twitch: bool = True):
         self.cfg = cfg
+        # без панели шина просто никуда не шлёт (нет цикла)
+        self.bus = bus or Bus()
+        # в консольном режиме вход в Twitch спрашивается прямо при запуске,
+        # с панелью он запускается кнопкой и не блокирует старт
+        self.interactive_twitch = interactive_twitch
+        self.mic: MicListener | None = None
+        self._last_level = 0.0
+        from .features import Features
+        self.features = Features(self)
         self.obs = OBS(cfg["obs"]["host"], cfg["obs"]["port"], cfg["obs"]["password"])
         self.twitch: TwitchAPI | None = None
         self.detector = MomentDetector(cfg["auto"])
@@ -117,6 +127,10 @@ class App:
             if self.loop:
                 asyncio.run_coroutine_threadsafe(self._switch_scene(kind[6:]), self.loop)
             return
+        if kind.startswith("do:"):  # повтор, тишина, скрыть, смерть
+            if self.loop:
+                asyncio.run_coroutine_threadsafe(self.features.run(kind[3:]), self.loop)
+            return
         self.submit(Trigger(kind, "voice", text))
 
     async def _switch_scene(self, name: str) -> None:
@@ -124,8 +138,65 @@ class App:
         try:
             scene = await asyncio.to_thread(self.obs.set_scene, name)
             print(f">>> СЦЕНА: {scene}")
+            self.bus.set_status("obs", scene=scene)
         except Exception as e:
             print(f">>> сцена не переключена: {e}")
+            return
+        await self.features.on_scene(scene)
+
+    # --- действия из панели ----------------------------------------------
+    async def ui_action(self, kind: str, scene: str = "", value=None) -> None:
+        f = self.features
+        if kind == "scene":
+            await self._switch_scene(scene)
+        elif kind in ("clip", "marker"):
+            print(f"[ui] кнопка «{'Клип' if kind == 'clip' else 'Маркер'}»")
+            await self.queue.put(Trigger(kind, "ui", "кнопка в панели"))
+        elif kind in ("replay", "mute", "hide"):
+            await f.run(kind)
+        elif kind == "death":
+            await f.death(int(value or 1))
+        elif kind == "death_set":
+            await f.death(0, absolute=int(value or 0))
+        elif kind == "reward_test":  # проверить действие награды без Twitch
+            await f.reward_action(value or {}, "панель")
+        else:
+            raise ValueError(f"неизвестное действие {kind}")
+
+    def _on_level(self, db: float) -> None:
+        """Уровень микрофона для шкалы в панели (из потока микрофона)."""
+        now = time.time()
+        if now - self._last_level < 0.1:
+            return
+        self._last_level = now
+        mic = self.mic
+        base = mic.loud.baseline() if mic else None
+        thr = None
+        if base is not None:
+            a = self.cfg["auto"]
+            thr = max(base + a["loud_db_over_baseline"], a["loud_min_db"])
+        gate = None if not (mic and mic.gate) else mic.gate.is_open
+        self.bus.publish("level", db=round(db, 1), base=base and round(base, 1),
+                         loud=thr and round(thr, 1), gate=gate)
+
+    async def _obs_status_loop(self) -> None:
+        """Раз в секунду: подключён ли OBS, какая сцена, идёт ли эфир."""
+        first = True
+        while True:
+            try:
+                st = await asyncio.to_thread(self.obs.status)
+                self.bus.set_status("obs", ok=True, **st)
+                if first:
+                    # сцену при запуске только запоминаем: перезапуск программы
+                    # на сцене перерыва не должен заново писать в чат
+                    self.features._scene = st["scene"].lower()
+                    first = False
+                else:
+                    # сцену могли переключить прямо в OBS, не голосом
+                    await self.features.on_scene(st["scene"])
+            except Exception as e:
+                self.bus.set_status("obs", ok=False, error=str(e)[:200])
+            await asyncio.sleep(1)
 
     async def _check_scenes(self) -> None:
         """При запуске: все ли сцены из [scenes] есть в OBS."""
@@ -152,10 +223,12 @@ class App:
         cc = self.cfg["chat"]
         cmd = msg.text.strip().split(" ", 1)[0].lower()
         allowed = msg.is_mod or not cc["commands_mods_only"]
-        if allowed and cmd in [c.lower() for c in cc["commands_clip"]]:
+        is_clip = cmd in [c.lower() for c in cc["commands_clip"]]
+        if allowed and is_clip:
             self.queue.put_nowait(Trigger("clip", "chat", f"{msg.user}: {msg.text}"))
         elif allowed and cmd in [c.lower() for c in cc["commands_marker"]]:
             self.queue.put_nowait(Trigger("marker", "chat", f"{msg.user}: {msg.text}"))
+        self.features.on_chat(msg, is_clip and not allowed)
 
     # --- задачи -----------------------------------------------------------
     async def _detector_loop(self) -> None:
@@ -287,6 +360,7 @@ class App:
         if row.get("stream_time"):
             print(f"    время эфира: {row['stream_time']}")
         self.log.add(row)
+        self.bus.publish("clip", row=row)
 
     async def _save_replay(self, trig: Trigger, row: dict, flash: bool = True) -> None:
         if self.cfg["obs"]["start_replay_buffer"]:
@@ -330,26 +404,60 @@ class App:
         if cfg["twitch"]["client_id"]:
             self.twitch = TwitchAPI(cfg["twitch"]["client_id"], cfg["twitch"]["token_file"])
             try:
-                await self.twitch.start()
+                await self.twitch.start(interactive=self.interactive_twitch)
+                self.bus.set_status("twitch", ok=True, login=self.twitch.login,
+                                    need_login=False, error="")
             except Exception as e:
-                print(f"[twitch] {e}. Маркеры и клипы Twitch отключены.")
+                msg = str(e)
+                if not self.interactive_twitch and "--auth" in msg:
+                    msg = "Нужен вход в Twitch: кнопка «Войти в Twitch» в панели"
+                print(f"[twitch] {msg}. Клипы, маркеры и чат Twitch пока отключены.")
+                await self.twitch.close()
                 self.twitch = None
+                self.bus.set_status("twitch", ok=False, login="", need_login=True,
+                                    error=msg[:200])
         else:
             print("[twitch] client_id не задан — маркеры Twitch отключены")
+            self.bus.set_status("twitch", ok=False, login="", need_login=False,
+                                error="не задан Client ID")
 
-        tasks = [self._trigger_loop()]
+        tasks = [self._trigger_loop(), self._obs_status_loop()]
         channel = cfg["twitch"]["channel"] or (self.twitch.login if self.twitch else "")
         if cfg["chat"]["enabled"] and channel:
-            tasks.append(run_chat(channel, self._on_chat))
+            tasks.append(run_chat(channel, self._on_chat, on_status=lambda ok: self.bus.set_status(
+                "chat", ok=ok, channel=channel)))
+        else:
+            self.bus.set_status("chat", ok=False, channel="",
+                                off="выключен" if not cfg["chat"]["enabled"] else "нет канала")
         if cfg["auto"]["enabled"]:
             tasks.append(self._detector_loop())
+
+        # награды за баллы и рейды
+        want_rewards = bool(cfg["rewards"])
+        want_raid = cfg["raid"]["enabled"]
+        if self.twitch and (want_rewards or want_raid):
+            from .eventsub import run_eventsub, wanted_subscriptions
+            subs = wanted_subscriptions(self.twitch.user_id, want_rewards, want_raid)
+            tasks.append(run_eventsub(self.twitch, subs, self.features.on_event,
+                                      on_status=lambda ok: self.bus.set_status("events", ok=ok)))
+        else:
+            self.bus.set_status("events", ok=False)
+
+        await self.features.death(0)  # показать счётчик смертей в OBS и панели
 
         mic = None
         if cfg["voice"]["enabled"] or cfg["auto"]["enabled"]:
             mic = MicListener(cfg["voice"], cfg["auto"], on_command=self._on_voice,
                               on_loud=self._on_loud if cfg["auto"]["enabled"] else None,
-                              scenes=cfg["scenes"])
+                              on_level=self._on_level,
+                              on_state=lambda ok, err="": self.bus.set_status(
+                                  "mic", ok=ok, error=err),
+                              scenes=cfg["scenes"],
+                              extra_actions=self.features.voice_actions())
+            self.mic = mic
             mic.start()
+        else:
+            self.bus.set_status("mic", ok=False, error="голос и авто-клипы выключены")
 
         ww = cfg["voice"]["wake_word"]
         say = (lambda w: f"«{ww} {w}»") if ww else (lambda w: f"«{w}»")
@@ -360,8 +468,11 @@ class App:
         try:
             await asyncio.gather(*tasks)
         finally:
+            for t in list(self._tasks):
+                t.cancel()
             if mic:
                 mic.stop()
+                self.bus.set_status("mic", ok=False, error="остановлен")
             self.log.close()
             if self.twitch:
                 await self.twitch.close()

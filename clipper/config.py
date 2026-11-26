@@ -49,6 +49,11 @@ DEFAULTS: dict = {
         "grammar": ["клип", "клипа", "маркер", "метка", "метку", "поставь"],
         # без wake_word команда считается, только если фраза не длиннее N слов
         "max_command_words": 3,
+        # с активатором: вся фраза между паузами — только «джарвис клип»
+        "standalone_command": True,
+        # второй распознаватель свободной речи перепроверяет каждую команду
+        "verify": True,
+        "verify_similarity": 0.6,  # насколько похожими должны быть слова (0..1)
         # команда принимается, только если Vosk уверен в слове не меньше этого
         # (0..1). Подбирается по --test-mic: уверенность пишется рядом с фразой
         "min_confidence": 0.5,
@@ -98,7 +103,44 @@ DEFAULTS: dict = {
     "output": {
         "log_file": "markers.csv",
     },
+    # «джарвис повтор»: сохранить буфер повтора и показать последние N секунд
+    # медиа-источником на отдельной сцене, потом вернуться назад
+    "replay": {"enabled": True, "word": "повтор", "scene": "", "source": "", "seconds": 15,
+               # браузерный источник с анимированной надписью (clipper/overlays/replay.html)
+               "overlay_source": ""},
+    # «джарвис тишина»: выключить/включить звук источника микрофона в OBS
+    "mute": {"enabled": True, "word": "тишина", "source": ""},
+    # «джарвис скрыть»: показать/спрятать заглушку в текущей сцене
+    "hide": {"enabled": True, "word": "скрыть", "source": ""},
+    # «джарвис смерть»: счётчик смертей в текстовом источнике и команда в чате
+    "deaths": {
+        "enabled": True, "word": "смерть", "source": "", "template": "Смертей: {n}",
+        "chat_command": "!смерти", "chat_reply": "Смертей на стриме: {n}",
+        "file": "deaths.json",
+    },
+    # сцена перерыва: сообщение в чат и обратный отсчёт в текстовом источнике
+    "brb": {
+        "scene": "", "minutes": 5,
+        "chat_message": "Перерыв {minutes} мин, скоро вернусь!",
+        "timer_source": "", "timer_template": "Вернусь через {mm}:{ss}",
+        "timer_done": "Уже возвращаюсь!",
+    },
+    # награды за баллы канала: [{title, action, target, seconds}]
+    # action: shake / scene / filter / source / sound / clip / marker
+    "rewards": [],
+    "raid": {
+        "enabled": True, "shoutout": True, "sound_file": "",
+        "chat_message": "{name}, спасибо за рейд! Всем {viewers} зрителям привет!",
+    },
+    "ui": {"host": "127.0.0.1", "port": 8765, "open_browser": False, "window": True},
 }
+DEFAULTS["chat"].update({
+    # клип от зрителей: столько разных людей должны написать !clip за N секунд
+    # (0 = выключено; модераторам и так можно)
+    "crowd_clip_users": 3,
+    "crowd_clip_seconds": 10,
+})
+DEFAULTS["voice"]["marker_words"] = ["маркер", "метка", "метку"]
 
 
 def _merge(base: dict, override: dict) -> dict:
@@ -125,3 +167,69 @@ def load_config(path: str | Path = "config.toml") -> dict:
     if tw.get("create_clips") and "clip_target" not in tw:
         cfg["twitch"]["clip_target"] = "both"
     return cfg
+
+
+# --- сохранение из панели ---------------------------------------------------
+def _coerce(value, default):
+    """Приводит значение из панели к типу значения по умолчанию."""
+    if default is None:
+        return value
+    if isinstance(default, bool):
+        if isinstance(value, str):
+            return value.strip().lower() in ("1", "true", "да", "yes", "on")
+        return bool(value)
+    if isinstance(default, int):
+        return int(round(float(value)))
+    if isinstance(default, float):
+        return float(value)
+    if isinstance(default, list):
+        if isinstance(value, str):
+            value = [v for v in (s.strip() for s in value.split(",")) if v]
+        return [str(v) if not isinstance(v, dict) else v for v in value]
+    if isinstance(default, str):
+        return "" if value is None else str(value)
+    return value
+
+
+def _apply(doc, changes: dict, defaults: dict | None) -> None:
+    import tomlkit
+    for key, value in changes.items():
+        d = defaults.get(key) if isinstance(defaults, dict) else None
+        if key == "scenes" and isinstance(value, dict):
+            t = tomlkit.table()
+            for word, scene in value.items():
+                if str(word).strip():
+                    t[str(word).strip().lower()] = str(scene)
+            doc[key] = t
+        elif key == "rewards" and isinstance(value, list):
+            aot = tomlkit.aot()
+            for r in value:
+                t = tomlkit.table()
+                for k in ("title", "action", "target"):
+                    t[k] = str(r.get(k, ""))
+                t["seconds"] = float(r.get("seconds") or 0)
+                aot.append(t)
+            doc[key] = aot
+        elif isinstance(value, dict) and (isinstance(d, dict) or d is None):
+            if key not in doc:
+                doc[key] = tomlkit.table()
+            _apply(doc[key], value, d)
+        else:
+            doc[key] = _coerce(value, d)
+
+
+def save_config(path: str | Path, changes: dict) -> None:
+    """Записывает изменения из панели в config.toml, сохраняя комментарии
+    и порядок строк. Новые ключи дописываются в конец своего раздела."""
+    import tomlkit
+    p = Path(path)
+    if p.exists():
+        text = p.read_text("utf-8")
+    elif Path("config.example.toml").exists():
+        text = Path("config.example.toml").read_text("utf-8")
+    else:
+        text = ""
+    doc = tomlkit.parse(text)
+    _apply(doc, changes, DEFAULTS)
+    tomllib.loads(tomlkit.dumps(doc))  # проверка: файл останется читаемым
+    p.write_text(tomlkit.dumps(doc), "utf-8")

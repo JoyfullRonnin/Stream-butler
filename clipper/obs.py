@@ -1,9 +1,14 @@
 """Управление OBS через встроенный obs-websocket (OBS 28+)."""
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from pathlib import Path
+
+# obsws-python печатает полный traceback на каждую неудачную попытку
+# подключения; статус OBS мы показываем сами, поэтому глушим его лог
+logging.getLogger("obsws_python").setLevel(logging.CRITICAL)
 
 
 class OBS:
@@ -68,6 +73,101 @@ class OBS:
             return self._call(f)
         except Exception:
             return None
+
+    # --- для панели и новых команд ---------------------------------------
+    def _raw(self, req: str, data: dict | None = None) -> dict:
+        return self._call(lambda c: c.send(req, data, raw=True)) or {}
+
+    def status(self) -> dict:
+        """Сцена, эфир, запись, буфер повтора — для статуса в панели."""
+        scene = self._raw("GetCurrentProgramScene")["currentProgramSceneName"]
+        stream = self._raw("GetStreamStatus").get("outputActive", False)
+        rec = self._raw("GetRecordStatus").get("outputActive", False)
+        try:
+            replay = self._raw("GetReplayBufferStatus").get("outputActive", False)
+        except Exception:
+            replay = False  # буфер повтора выключен в настройках OBS
+        return {"scene": scene, "streaming": stream, "recording": rec, "replay": replay}
+
+    def input_names(self) -> list[str]:
+        return [i["inputName"] for i in self._raw("GetInputList").get("inputs", [])]
+
+    def toggle_mute(self, name: str) -> bool:
+        """Переключает «без звука» у источника. Возвращает True, если теперь выключен."""
+        return self._raw("ToggleInputMute", {"inputName": name})["inputMuted"]
+
+    def set_text(self, name: str, text: str) -> None:
+        """Текст в источнике «Текст (GDI+)» / FreeType."""
+        self._raw("SetInputSettings", {"inputName": name, "inputSettings": {"text": text}})
+
+    def _item_in_current(self, name: str) -> tuple[str, int]:
+        scene = self._raw("GetCurrentProgramScene")["currentProgramSceneName"]
+        item = self._raw("GetSceneItemId", {"sceneName": scene, "sourceName": name})["sceneItemId"]
+        return scene, item
+
+    def toggle_source(self, name: str) -> bool:
+        """Показать/спрятать источник в текущей сцене. True = теперь виден."""
+        scene, item = self._item_in_current(name)
+        on = not self._raw("GetSceneItemEnabled", {
+            "sceneName": scene, "sceneItemId": item})["sceneItemEnabled"]
+        self._raw("SetSceneItemEnabled", {"sceneName": scene, "sceneItemId": item,
+                                          "sceneItemEnabled": on})
+        return on
+
+    def set_source_visible(self, name: str, on: bool) -> None:
+        scene, item = self._item_in_current(name)
+        self._raw("SetSceneItemEnabled", {"sceneName": scene, "sceneItemId": item,
+                                          "sceneItemEnabled": on})
+
+    def set_filter(self, source: str, filt: str, on: bool) -> None:
+        self._raw("SetSourceFilterEnabled", {"sourceName": source, "filterName": filt,
+                                             "filterEnabled": on})
+
+    def play_media(self, name: str, path: str, last_seconds: float) -> float:
+        """Загружает файл в медиа-источник и включает последние last_seconds.
+        Возвращает, сколько секунд будет играть."""
+        self._raw("SetInputSettings", {"inputName": name, "inputSettings": {
+            "local_file": path.replace("\\", "/"), "is_local_file": True,
+            "close_when_inactive": False, "restart_on_activate": False}})
+        self._raw("TriggerMediaInputAction", {
+            "inputName": name, "mediaAction": "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART"})
+        duration = 0.0
+        for _ in range(20):  # длительность известна не сразу после загрузки
+            time.sleep(0.1)
+            st = self._raw("GetMediaInputStatus", {"inputName": name})
+            if st.get("mediaDuration"):
+                duration = st["mediaDuration"] / 1000
+                break
+        if duration > last_seconds:
+            self._raw("SetMediaInputCursor", {
+                "inputName": name, "mediaCursor": int((duration - last_seconds) * 1000)})
+            return last_seconds
+        return duration or last_seconds
+
+    def set_browser_url(self, name: str, url: str) -> None:
+        """Новый адрес браузерного источника (страница перезагрузится)."""
+        self._raw("SetInputSettings", {"inputName": name, "inputSettings": {
+            "is_local_file": False, "url": url}})
+
+    def shake(self, name: str, seconds: float = 1.0, strength: float = 25) -> None:
+        """Трясёт источник в текущей сцене и возвращает его на место."""
+        import random
+        scene, item = self._item_in_current(name)
+        tr = self._raw("GetSceneItemTransform", {
+            "sceneName": scene, "sceneItemId": item})["sceneItemTransform"]
+        x, y = tr["positionX"], tr["positionY"]
+        try:
+            end = time.time() + seconds
+            while time.time() < end:
+                self._raw("SetSceneItemTransform", {
+                    "sceneName": scene, "sceneItemId": item, "sceneItemTransform": {
+                        "positionX": x + random.uniform(-strength, strength),
+                        "positionY": y + random.uniform(-strength, strength)}})
+                time.sleep(0.04)
+        finally:
+            self._raw("SetSceneItemTransform", {
+                "sceneName": scene, "sceneItemId": item,
+                "sceneItemTransform": {"positionX": x, "positionY": y}})
 
     def scene_names(self) -> list[str]:
         return [s["sceneName"] for s in

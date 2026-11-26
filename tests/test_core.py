@@ -99,6 +99,36 @@ class TestVoice(unittest.TestCase):
         self.assertIsNone(match_command("клип джарвис", ww, cw, mw))
         self.assertEqual(match_command("[unk] джарвис маркер [unk]", ww, cw, mw), "marker")
 
+    def test_standalone_phrase(self):
+        from clipper.audio import command_table, match_action
+        table = command_table({"clip_words": ["клип"], "marker_words": ["маркер"]},
+                              {"игра": "Игра"})
+        ww = "джарвис"
+        ok = lambda t: match_action(t, ww, table, standalone=True)
+        self.assertEqual(ok("джарвис клип"), "clip")
+        self.assertEqual(ok("[unk] джарвис игра"), "scene:Игра")  # один неразборчивый звук можно
+        self.assertIsNone(ok("старт повтор игра джарвис клип"))  # посреди длинной фразы
+        self.assertIsNone(ok("маркер джарвис клип"))
+        self.assertIsNone(ok("[unk] джарвис клип [unk]"))
+        self.assertIsNone(ok("клип джарвис"))
+        # без standalone длинная фраза по-прежнему проходит
+        self.assertEqual(match_action("маркер джарвис клип", ww, table), "clip")
+
+    def test_verify_phrase(self):
+        from clipper.audio import command_word, verify_phrase
+        self.assertEqual(command_word("[unk] джарвис клип", "джарвис"), "клип")
+        self.assertTrue(verify_phrase("джарвис клип", "джарвис", "клип"))
+        self.assertTrue(verify_phrase("джервис клипа", "джарвис", "клип"))   # похоже — ок
+        self.assertTrue(verify_phrase("ну джарвис перерыв", "джарвис", "перерыв"))
+        # так свободное распознавание на самом деле слышит настоящее «джарвис повтор»
+        self.assertTrue(verify_phrase("жадность повтор", "джарвис", "повтор"))
+        self.assertTrue(verify_phrase("женой запись повтор", "джарвис", "повтор"))
+        self.assertFalse(verify_phrase("сталкер парк", "джарвис", "маркер"))
+        self.assertFalse(verify_phrase("сталкер парк", "джарвис", "маркер"))
+        self.assertFalse(verify_phrase("ну давай играть", "джарвис", "игра"))  # нет активатора
+        self.assertFalse(verify_phrase("джарвис давай", "джарвис", "клип"))   # нет команды
+        self.assertFalse(verify_phrase("", "джарвис", "клип"))
+
     def test_scene_commands(self):
         from clipper.audio import command_table, match_action
         vc = {"clip_words": ["клип"], "marker_words": ["маркер"]}

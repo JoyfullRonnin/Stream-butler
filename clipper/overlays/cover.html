@@ -1,0 +1,146 @@
+<!doctype html>
+<!--
+  Заглушка «Экран скрыт» в пиксельном стиле (браузерный источник OBS,
+  2560×1440). Адрес: http://127.0.0.1:8765/overlay/cover
+  При появлении экран зарастает пиксельными блоками в случайном порядке,
+  потом появляется окно с замком. OBS перезагружает страницу каждый раз,
+  когда заглушку показывают («Обновить при активации сцены»).
+-->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0f0c1d; --bg2:#171330; --px:.18vw;
+    --y1:#fff6a8; --y2:#ffe14a; --y3:#f7b92e; --o1:#e98a22; --o2:#b4561a; --o3:#5e2410}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+  body{font-family:"Press Start 2P",monospace;-webkit-font-smoothing:none}
+
+  /* пиксельная «шторка»: сетка блоков, которые появляются вразнобой */
+  .grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(32,1fr);grid-template-rows:repeat(18,1fr)}
+  /* анимации появления идут только при классе .run на body: без него страница
+     пустая и прозрачная, поэтому OBS не покажет «застывший» прошлый кадр */
+  .grid i{background:var(--bg);opacity:0}
+  .run .grid i{animation:cell .12s steps(2) forwards}
+  .run .bgfx{animation:fade .2s steps(2) .75s forwards}
+  .run .win{animation:pop .45s steps(6) .85s forwards}
+  .bgfx{position:absolute;inset:0;opacity:0;
+    background-color:var(--bg); /* закрывает тонкие щели между блоками шторки */
+    background-image:
+      radial-gradient(circle at 50% 45%, var(--bg2) 0 35%, transparent 70%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 2px, transparent 2px 6px)}
+  .star{position:absolute;width:calc(var(--px)*2);height:calc(var(--px)*2);background:#fff;opacity:0;
+    animation:twinkle var(--d,3s) steps(3) var(--delay,0s) infinite}
+
+  /* окно в стиле старой игры */
+  .win{position:absolute;left:50%;top:50%;width:46vw;transform:translate(-50%,-50%) scale(0);
+    background:#120f24;
+    box-shadow:
+      0 0 0 calc(var(--px)*2) #fff, 0 0 0 calc(var(--px)*4) #120f24, 0 0 0 calc(var(--px)*6) #fff,
+      calc(var(--px)*8) calc(var(--px)*8) 0 calc(var(--px)*6) rgba(0,0,0,.6)}
+  .title{display:flex;justify-content:space-between;align-items:center;padding:.9vw 1.2vw;
+    background:repeating-linear-gradient(90deg,#ff2d55 0 .6vw,#e0164a .6vw 1.2vw);color:#fff;font-size:.85vw;letter-spacing:.15vw}
+  .title b{font-weight:400}
+  .body{display:flex;flex-direction:column;align-items:center;gap:1.6vw;padding:2.6vw 2vw 2.4vw}
+  .lock{width:6vw;height:6vw;image-rendering:pixelated;animation:bob 1.6s steps(2) infinite}
+  .big{font-size:3.3vw;line-height:1;text-align:center;
+    background:linear-gradient(180deg,var(--y1) 0 22%,var(--y2) 22% 46%,var(--y3) 46% 70%,var(--o1) 70% 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:var(--px) #fff;
+    filter:drop-shadow(0 calc(var(--px)*3) 0 var(--o2)) drop-shadow(0 calc(var(--px)*3) 0 var(--o3))}
+  .sub{color:#d9d6f0;font-size:1.1vw;letter-spacing:.2vw}
+  .sub .cur{display:inline-block;width:1vw;height:1.1vw;background:#ffe14a;vertical-align:-.1vw;margin-left:.4vw;
+    animation:blink 1s steps(1) infinite}
+  .dots{display:flex;gap:.6vw}
+  .dots i{width:.9vw;height:.9vw;background:#3a3460;animation:dot 1.2s steps(1) infinite}
+  .dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+  .dots i:nth-child(4){animation-delay:.6s}.dots i:nth-child(5){animation-delay:.8s}
+
+  @keyframes cell{to{opacity:1}}
+  @keyframes fade{to{opacity:1}}
+  @keyframes pop{0%{transform:translate(-50%,-50%) scale(0)}60%{transform:translate(-50%,-50%) scale(1.08)}100%{transform:translate(-50%,-50%) scale(1)}}
+  @keyframes twinkle{0%,100%{opacity:0}50%{opacity:.9}}
+  @keyframes blink{50%{opacity:0}}
+  @keyframes bob{50%{transform:translateY(-.35vw)}}
+  @keyframes dot{0%,40%{background:#ffe14a}41%,100%{background:#3a3460}}
+</style>
+</head>
+<body>
+  <div class="grid" id="grid"></div>
+  <div class="bgfx" id="bgfx"></div>
+
+  <div class="win">
+    <div class="title"><b>▲ ПАУЗА</b><b>✕</b></div>
+    <div class="body">
+      <!-- замок 12×12 пикселей -->
+      <svg class="lock" viewBox="0 0 12 12" shape-rendering="crispEdges">
+        <path fill="#d9d6f0" d="M4 1h4v1h1v3H8V2H4v3H3V2h1z"/>
+        <path fill="#ffe14a" d="M2 5h8v6H2z"/>
+        <path fill="#f7b92e" d="M2 9h8v2H2z"/>
+        <path fill="#e98a22" d="M2 10h8v1H2z"/>
+        <path fill="#120f24" d="M5 6h2v2H5zM5.5 8h1v1.5h-1z"/>
+      </svg>
+      <div class="big">ЭКРАН СКРЫТ</div>
+      <div class="sub">СКОРО ВЕРНУСЬ<span class="cur"></span></div>
+      <div class="dots"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+  </div>
+
+<script>
+  const grid = document.getElementById("grid");
+  const cells = [];
+  for (let i = 0; i < 32 * 18; i++) { const c = document.createElement("i"); grid.appendChild(c); cells.push(c); }
+
+  let running = false, startedAt = 0;
+
+  // показать: блоки шторки в новом случайном порядке за ~0.7 секунды
+  function play(){
+    // сигнал о показе может прийти дважды (от OBS и от программы)
+    if (running && performance.now() - startedAt < 1500) return;
+    running = true; startedAt = performance.now();
+    document.body.classList.remove("run");
+    cells.map(c => [Math.random(), c]).sort((a, b) => a[0] - b[0])
+         .forEach(([, c], i) => c.style.animationDelay = (i / cells.length * 0.7).toFixed(3) + "s");
+    void document.body.offsetWidth;  // перезапуск CSS-анимаций
+    document.body.classList.add("run");
+  }
+  // спрятать: сразу пусто, чтобы при следующем показе не мелькнул старый кадр
+  function reset(){ running = false; document.body.classList.remove("run"); }
+
+  // 1) OBS сообщает странице, когда источник показывают и прячут
+  window.addEventListener("obsSourceVisibleChanged", e => e.detail.visible ? play() : reset());
+
+  // 2) программа сообщает, что заглушку включили командой («джарвис скрыть»)
+  let hidden = null;
+  function connect(){
+    if (location.protocol === "file:") return;
+    const ws = new WebSocket(`ws://${location.host}/ws`);
+    ws.onmessage = e => {
+      const m = JSON.parse(e.data);
+      const o = (m.type === "status" || m.type === "hello") && m.status && m.status.obs;
+      if (!o || typeof o.hidden !== "boolean") return;
+      if (hidden !== null && o.hidden !== hidden) o.hidden ? play() : reset();
+      hidden = o.hidden;
+    };
+    ws.onclose = () => setTimeout(connect, 2000);
+  }
+  connect();
+
+  // в OBS ждём сигнала показа (заглушка обычно скрыта при запуске);
+  // в обычном браузере показываем сразу
+  if (!window.obsstudio) play();
+
+  // мерцающие звёзды поверх фона
+  const fx = document.getElementById("bgfx");
+  for (let i = 0; i < 60; i++) {
+    const s = document.createElement("div");
+    s.className = "star";
+    s.style.left = (Math.random() * 100).toFixed(2) + "%";
+    s.style.top = (Math.random() * 100).toFixed(2) + "%";
+    s.style.setProperty("--d", (2 + Math.random() * 3).toFixed(2) + "s");
+    s.style.setProperty("--delay", (Math.random() * 3).toFixed(2) + "s");
+    fx.appendChild(s);
+  }
+</script>
+</body>
+</html>

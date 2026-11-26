@@ -11,7 +11,9 @@ from pathlib import Path
 import httpx
 
 # маркеры, клипы и сообщения в чат от имени стримера
-SCOPES = "channel:manage:broadcast clips:edit user:write:chat"
+SCOPES = ("channel:manage:broadcast clips:edit user:write:chat "
+          # награды за баллы канала и шаут-аут при рейде
+          "channel:read:redemptions moderator:manage:shoutouts")
 ID_URL = "https://id.twitch.tv/oauth2"
 HELIX = "https://api.twitch.tv/helix"
 
@@ -35,7 +37,8 @@ class TwitchAuth:
     def access_token(self) -> str | None:
         return self.tokens.get("access_token")
 
-    async def device_login(self, http: httpx.AsyncClient) -> None:
+    async def device_login(self, http: httpx.AsyncClient, on_code=None) -> None:
+        """on_code(uri, code): показать код в панели вместо консоли."""
         r = await http.post(f"{ID_URL}/device",
                             data={"client_id": self.client_id, "scopes": SCOPES})
         if r.status_code != 200:
@@ -43,6 +46,8 @@ class TwitchAuth:
         d = r.json()
         print("\n=== Вход в Twitch ===")
         print(f"Открой {d['verification_uri']} и подтверди код: {d['user_code']}")
+        if on_code:
+            on_code(d["verification_uri"], d["user_code"])
         try:
             webbrowser.open(d["verification_uri"])
         except Exception:
@@ -166,6 +171,26 @@ class TwitchAPI:
             if r.status_code == 200 and r.json().get("data"):
                 return r.json()["data"][0].get("url")
         return None
+
+    async def shoutout(self, to_id: str) -> bool:
+        """Шаут-аут каналу (Twitch разрешает раз в 2 минуты и только в эфире)."""
+        r = await self._req("POST", "/chat/shoutouts", params={
+            "from_broadcaster_id": self.user_id, "to_broadcaster_id": to_id,
+            "moderator_id": self.user_id})
+        if r.status_code != 204:
+            print(f"[twitch] шаут-аут не сделан: {_message(r)}")
+            return False
+        return True
+
+    async def eventsub_subscribe(self, type_: str, condition: dict, session_id: str,
+                                 version: str = "1") -> bool:
+        r = await self._req("POST", "/eventsub/subscriptions", json={
+            "type": type_, "version": version, "condition": condition,
+            "transport": {"method": "websocket", "session_id": session_id}})
+        if r.status_code != 202:
+            print(f"[eventsub] подписка {type_} не удалась: {_message(r)}")
+            return False
+        return True
 
     async def send_chat(self, message: str) -> bool:
         """Сообщение в чат своего канала от своего имени (Helix Send Chat Message)."""

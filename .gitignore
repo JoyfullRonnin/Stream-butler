@@ -5,3 +5,4 @@ models/
 config.toml
 twitch_tokens.json
 markers.csv
+deaths.json

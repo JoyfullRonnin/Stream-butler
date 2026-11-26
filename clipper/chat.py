@@ -37,9 +37,11 @@ def parse_line(line: str) -> ChatMessage | None:
     return ChatMessage(user=user, text=text, is_mod=is_mod)
 
 
-async def run_chat(channel: str, on_message: Callable[[ChatMessage], None]) -> None:
+async def run_chat(channel: str, on_message: Callable[[ChatMessage], None],
+                   on_status: Callable[[bool], None] | None = None) -> None:
     channel = channel.lower().lstrip("#")
     backoff = 1
+    status = on_status or (lambda ok: None)
     while True:
         try:
             async with websockets.connect(IRC_URL, ping_interval=None) as ws:
@@ -48,6 +50,7 @@ async def run_chat(channel: str, on_message: Callable[[ChatMessage], None]) -> N
                 await ws.send(f"NICK justinfan{random.randint(10000, 99999)}")
                 await ws.send(f"JOIN #{channel}")
                 print(f"[chat] подключён к #{channel}")
+                status(True)
                 backoff = 1
                 async for raw in ws:
                     for line in str(raw).split("\r\n"):
@@ -64,6 +67,7 @@ async def run_chat(channel: str, on_message: Callable[[ChatMessage], None]) -> N
         except asyncio.CancelledError:
             raise
         except Exception as e:  # сеть, разрыв и т.п.
+            status(False)
             print(f"[chat] соединение потеряно ({e}); повтор через {backoff} с")
             await asyncio.sleep(backoff)
             backoff = min(backoff * 2, 60)

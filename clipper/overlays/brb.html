@@ -1,0 +1,141 @@
+<!doctype html>
+<!--
+  Таймер перерыва в стиле аркадной сцены «BE RIGHT BACK» (браузерный источник
+  OBS, 2560×1440, прозрачный фон). Адрес: http://127.0.0.1:8765/overlay/brb
+  Время конца перерыва приходит от программы по WebSocket; если сцену
+  включили до старта таймера, показывается «СКОРО ВЕРНУСЬ».
+  Параметр ?demo=90 — показать отсчёт с 90 секунд без программы.
+-->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --y1:#fff6a8; --y2:#ffe14a; --y3:#f7b92e; --o1:#e98a22; --o2:#b4561a; --o3:#5e2410;
+    --px:.17vw; /* «пиксель» шрифта и рамок */
+  }
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+  body{font-family:"Press Start 2P",monospace;-webkit-font-smoothing:none;image-rendering:pixelated}
+
+  .wrap{position:absolute;left:50%;top:78.4%;transform:translateX(-50%);
+    display:flex;flex-direction:column;align-items:center;gap:.6vw;opacity:0}
+  .wrap.show{animation:drop .55s steps(6) forwards}
+
+  .label{color:#fff;font-size:.9vw;letter-spacing:.25vw;
+    text-shadow:var(--px) var(--px) 0 #000, calc(var(--px)*2) calc(var(--px)*2) 0 rgba(0,0,0,.45)}
+
+  /* цифры: ступенчатый градиент и «выдавленная» тень, как у логотипа */
+  .digits{display:flex;align-items:center;font-size:3.8vw;line-height:1;position:relative}
+  .digits span{display:inline-block;
+    background:linear-gradient(180deg,var(--y1) 0 22%,var(--y2) 22% 46%,var(--y3) 46% 70%,var(--o1) 70% 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    -webkit-text-stroke:var(--px) #fff;
+    filter:drop-shadow(0 calc(var(--px)*3) 0 var(--o2)) drop-shadow(0 calc(var(--px)*3) 0 var(--o3))
+           drop-shadow(calc(var(--px)*2) calc(var(--px)*2) 0 rgba(0,0,0,.5))}
+  .digits .colon{animation:blink 1s steps(1) infinite;margin:0 .2vw}
+  .digits.hurry span{animation:hurry .5s steps(2) infinite}
+  .digits.hurry .colon{animation:blink .5s steps(1) infinite}
+  .digits .tick{animation:tick .18s steps(3)}
+
+  /* пиксельная полоса: сегменты, как шкала загрузки в аркаде */
+  .bar{display:flex;gap:.22vw;padding:.3vw;border:calc(var(--px)*2) solid #fff;background:rgba(0,0,0,.55);
+    box-shadow:calc(var(--px)*2) calc(var(--px)*2) 0 rgba(0,0,0,.5)}
+  .bar i{width:.9vw;height:.75vw;background:#3a2a1a}
+  .bar i.on{background:linear-gradient(180deg,var(--y2) 0 50%,var(--o1) 50% 100%)}
+  .bar i.edge{animation:edge .5s steps(1) infinite}
+
+  /* финал: кнопка как «CONTINUE?» */
+  .done{display:none;background:#e8f02a;color:#1b1b1b;font-size:1.5vw;padding:.7vw 1.2vw;
+    border-bottom:calc(var(--px)*3) solid #8d8f12;box-shadow:calc(var(--px)*2) calc(var(--px)*2) 0 rgba(0,0,0,.6);
+    animation:blink .8s steps(1) infinite}
+  .wrap.finished .digits,.wrap.finished .bar,.wrap.finished .label{display:none}
+  .wrap.finished .done{display:block}
+  .soon{display:none}
+  .wrap.idle .digits,.wrap.idle .bar{display:none}
+
+  @keyframes drop{0%{opacity:0;transform:translate(-50%,-1.5vw)}100%{opacity:1;transform:translate(-50%,0)}}
+  @keyframes blink{50%{opacity:0}}
+  @keyframes hurry{50%{filter:drop-shadow(0 calc(var(--px)*3) 0 #b01e1e) drop-shadow(0 calc(var(--px)*3) 0 #4a0b0b) brightness(1.25)}}
+  @keyframes tick{0%{transform:translateY(-.35vw)}100%{transform:none}}
+  @keyframes edge{50%{background:#fff}}
+</style>
+</head>
+<body>
+  <div class="wrap" id="wrap">
+    <div class="label" id="label">ВЕРНУСЬ ЧЕРЕЗ</div>
+    <div class="digits" id="digits">
+      <span id="m1">0</span><span id="m2">5</span><span class="colon">:</span><span id="s1">0</span><span id="s2">0</span>
+    </div>
+    <div class="bar" id="bar"></div>
+    <div class="done">УЖЕ ВОЗВРАЩАЮСЬ!</div>
+  </div>
+
+<script>
+  const SEGMENTS = 20;
+  const $ = id => document.getElementById(id);
+  const bar = $("bar");
+  for (let i = 0; i < SEGMENTS; i++) bar.appendChild(document.createElement("i"));
+
+  let state = {active:false, end:0, minutes:5};
+  const demo = parseFloat(new URLSearchParams(location.search).get("demo"));
+  if (demo) state = {active:true, end:Date.now()/1000 + demo, minutes:demo/60};
+
+  let shown = "", visible = true;
+  // OBS: при скрытии сразу пусто (без «застывшего» кадра), при показе — заново въезд
+  window.addEventListener("obsSourceVisibleChanged", e => {
+    visible = e.detail.visible;
+    const wrap = $("wrap");
+    wrap.classList.remove("show");
+    if (visible) { void wrap.offsetWidth; render(); }
+  });
+
+  function render(){
+    const wrap = $("wrap");
+    if (!visible) return;
+    if (!wrap.classList.contains("show")) wrap.classList.add("show");
+    if (!state.active && !demo) {
+      wrap.className = "wrap show idle"; $("label").textContent = "СКОРО ВЕРНУСЬ"; return;
+    }
+    const total = Math.max(1, state.minutes * 60);
+    const left = Math.max(0, Math.ceil(state.end - Date.now() / 1000));
+    if (left <= 0) { wrap.className = "wrap show finished"; return; }
+    wrap.className = "wrap show";
+    $("label").textContent = "ВЕРНУСЬ ЧЕРЕЗ";
+    const mm = String(Math.min(99, Math.floor(left / 60))).padStart(2, "0");
+    const ss = String(left % 60).padStart(2, "0");
+    const txt = mm + ss;
+    if (txt !== shown) {
+      ["m1","m2","s1","s2"].forEach((id, i) => {
+        const el = $(id);
+        if (el.textContent !== txt[i]) { el.textContent = txt[i];
+          el.classList.remove("tick"); void el.offsetWidth; el.classList.add("tick"); }
+      });
+      shown = txt;
+    }
+    $("digits").classList.toggle("hurry", left <= 10);
+    const filled = Math.round((1 - left / total) * SEGMENTS);
+    [...bar.children].forEach((seg, i) => {
+      seg.className = i < filled ? "on" : "";
+      if (i === filled) seg.classList.add("edge");
+    });
+  }
+  setInterval(render, 200);
+  render();
+
+  // живые данные от программы
+  function connect(){
+    if (demo || location.protocol === "file:") return;
+    const ws = new WebSocket(`ws://${location.host}/ws`);
+    ws.onmessage = e => {
+      const m = JSON.parse(e.data);
+      const b = (m.type === "hello" || m.type === "status") && m.status && m.status.brb;
+      if (b) { state = {...state, ...b}; render(); }
+    };
+    ws.onclose = () => setTimeout(connect, 2000);
+  }
+  connect();
+</script>
+</body>
+</html>
