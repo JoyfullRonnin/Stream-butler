@@ -5,8 +5,36 @@ import asyncio
 import sys
 import time
 
+WINDOWLESS = False  # запущено через pythonw.exe, консоли нет
+
+
+LOG_FILE = "clipper.log"
+
+
+def _redirect_output_if_windowless() -> bool:
+    """Запуск через pythonw.exe (без консоли): stdout и stderr там None,
+    поэтому пишем лог в файл рядом с программой. True — консоли нет."""
+    if sys.stdout is not None and sys.stderr is not None:
+        return False
+    from pathlib import Path
+    log = open(Path(__file__).resolve().parent.parent / LOG_FILE, "w",
+               encoding="utf-8", buffering=1)
+    sys.stdout = sys.stderr = log
+    return True
+
+
+def _alert(text: str) -> None:
+    """Сообщение об ошибке, когда консоли нет и print никто не увидит."""
+    try:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, text, "Stream Clipper", 0x10)
+    except Exception:
+        pass
+
 
 def main() -> None:
+    global WINDOWLESS
+    WINDOWLESS = _redirect_output_if_windowless()
     try:
         sys.stdout.reconfigure(encoding="utf-8")
     except Exception:
@@ -82,7 +110,10 @@ def _run_with_ui(config_path: str, cfg: dict, window: bool) -> None:
     th = threading.Thread(target=worker, name="clipper", daemon=True)
     th.start()
     if not _wait_http(url, 20, state):
-        print(f"[ошибка] панель не запустилась: {state.get('error', 'нет ответа')}")
+        msg = f"Панель не запустилась: {state.get('error', 'нет ответа')}"
+        print(f"[ошибка] {msg}")
+        if WINDOWLESS:
+            _alert(msg)
         return
     try:
         import webview
