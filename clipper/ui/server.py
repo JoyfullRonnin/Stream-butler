@@ -52,7 +52,7 @@ def make_app(ctl: Controller) -> web.Application:
         """Оверлеи для браузерных источников OBS: /overlay/brb, /overlay/deaths."""
         name = request.match_info["name"]
         path = HERE.parent / "overlays" / f"{name}.html"
-        if name not in ("brb", "deaths", "replay", "cover") or not path.exists():
+        if name not in ("brb", "deaths", "replay", "cover", "watch", "game") or not path.exists():
             raise web.HTTPNotFound()
         return web.FileResponse(path, headers={"Cache-Control": "no-store"})
 
