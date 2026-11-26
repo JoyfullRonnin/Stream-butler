@@ -13,7 +13,9 @@ import httpx
 # маркеры, клипы и сообщения в чат от имени стримера
 SCOPES = ("channel:manage:broadcast clips:edit user:write:chat "
           # награды за баллы канала и шаут-аут при рейде
-          "channel:read:redemptions moderator:manage:shoutouts")
+          "channel:read:redemptions moderator:manage:shoutouts "
+          # создание наград (эффекты камеры) из панели
+          "channel:manage:redemptions")
 ID_URL = "https://id.twitch.tv/oauth2"
 HELIX = "https://api.twitch.tv/helix"
 
@@ -171,6 +173,27 @@ class TwitchAPI:
             if r.status_code == 200 and r.json().get("data"):
                 return r.json()["data"][0].get("url")
         return None
+
+    async def list_rewards(self) -> list[dict]:
+        """Все награды за баллы на канале (нужен статус компаньона/партнёра)."""
+        r = await self._req("GET", "/channel_points/custom_rewards",
+                            params={"broadcaster_id": self.user_id})
+        if r.status_code != 200:
+            raise TwitchError(f"награды не получены: {_message(r)}")
+        return r.json().get("data", [])
+
+    async def create_reward(self, title: str, cost: int, prompt: str = "",
+                            cooldown: int = 0) -> str | None:
+        """Создаёт награду. Возвращает текст ошибки или None, если всё хорошо."""
+        body = {"title": title[:45], "cost": max(1, cost), "is_enabled": True,
+                "should_redemptions_skip_request_queue": True}
+        if prompt:
+            body["prompt"] = prompt[:200]
+        if cooldown > 0:
+            body.update(is_global_cooldown_enabled=True, global_cooldown_seconds=cooldown)
+        r = await self._req("POST", "/channel_points/custom_rewards",
+                            params={"broadcaster_id": self.user_id}, json=body)
+        return None if r.status_code == 200 else _message(r)
 
     async def shoutout(self, to_id: str) -> bool:
         """Шаут-аут каналу (Twitch разрешает раз в 2 минуты и только в эфире)."""

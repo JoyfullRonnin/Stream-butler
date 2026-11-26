@@ -80,6 +80,8 @@ class Features:
         self.deaths = DeathCounter(self.cfg["deaths"]["file"])
         cc = self.cfg["chat"]
         self.crowd = CrowdClip(cc["crowd_clip_users"], cc["crowd_clip_seconds"])
+        from .camfx import CameraFX
+        self.camfx = CameraFX(app.obs, self.cfg["camera"])
         self._break_task: asyncio.Task | None = None
         self._scene: str | None = None  # последняя известная сцена (нижний регистр)
         self._replay_busy = False
@@ -254,9 +256,18 @@ class Features:
         elif type_ == RAID:
             asyncio.create_task(self._raid(ev))
 
+    def reward_alert(self) -> None:
+        """Звук «монетки», когда зритель купил награду: слышно стримеру."""
+        ra = self.cfg["reward_alert"]
+        if not ra["enabled"]:
+            return
+        path = ra["sound_file"] or str(Path(__file__).parent / "sounds" / "reward.wav")
+        play_sound({"sound": True, "sound_file": path})
+
     async def _reward(self, ev: dict) -> None:
         title = ev.get("reward", {}).get("title", "")
         user = ev.get("user_name", "")
+        self.reward_alert()
         for r in self.cfg["rewards"]:
             if r.get("title", "").strip().lower() == title.strip().lower():
                 print(f">>> НАГРАДА «{title}» от {user}: {r.get('action')}")
@@ -268,7 +279,11 @@ class Features:
         action, target = r.get("action", ""), r.get("target", "")
         secs = float(r.get("seconds") or 0)
         try:
-            if action == "shake":
+            if action.startswith("cam_"):  # эффект камеры: пиксели, DVD, вертолёт…
+                if self.camfx.queue_len:
+                    print(f"    эффект в очереди (впереди {self.camfx.queue_len})")
+                await self.camfx.run(action[4:], secs or None)
+            elif action == "shake":
                 await asyncio.to_thread(self.obs.shake, target, secs or 1.5)
             elif action == "scene":
                 back = (await asyncio.to_thread(self.obs.status))["scene"]
@@ -293,6 +308,29 @@ class Features:
                 print(f"[награды] неизвестное действие «{action}»")
         except Exception as e:
             print(f"[награды] «{r.get('title')}» не выполнена ({e})")
+
+    async def sync_rewards(self) -> dict:
+        """Создаёт на Twitch награды из таблицы, которых там ещё нет.
+        Существующие (с таким же названием) не трогает."""
+        tw = self.app.twitch
+        if not tw:
+            raise RuntimeError("нет входа в Twitch")
+        existing = {r["title"].strip().lower() for r in await tw.list_rewards()}
+        created, skipped, failed = [], [], []
+        for r in self.cfg["rewards"]:
+            title = r.get("title", "").strip()
+            if not title:
+                continue
+            if title.lower() in existing:
+                skipped.append(title)
+                continue
+            err = await tw.create_reward(title, int(r.get("cost") or 100),
+                                         prompt=r.get("prompt", ""),
+                                         cooldown=int(r.get("cooldown") or 0))
+            (failed.append(f"{title}: {err}") if err else created.append(title))
+        print(f"[награды] создано: {', '.join(created) or 'ничего'}; "
+              f"уже были: {len(skipped)}; ошибки: {'; '.join(failed) or 'нет'}")
+        return {"created": created, "skipped": skipped, "failed": failed}
 
     async def _raid(self, ev: dict) -> None:
         rc = self.cfg["raid"]

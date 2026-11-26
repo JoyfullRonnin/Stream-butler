@@ -115,6 +115,18 @@ def make_app(ctl: Controller) -> web.Application:
         started = ctl.twitch_login()
         return web.json_response({"ok": True, "started": started})
 
+    @routes.post("/api/twitch/rewards/sync")
+    async def rewards_sync(request):
+        """Создать на Twitch награды из таблицы, которых там ещё нет."""
+        app_ = ctl.app
+        if not app_ or not app_.loop:
+            return web.json_response({"ok": False, "error": "программа не запущена"}, status=409)
+        try:
+            res = await app_.features.sync_rewards()
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=400)
+        return web.json_response({"ok": True, **res})
+
     @routes.get("/api/meta")
     async def meta(request):
         """Списки для выпадающих меню: микрофоны, сцены и источники OBS."""

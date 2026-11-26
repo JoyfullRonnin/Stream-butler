@@ -158,6 +158,7 @@ class FakeApp:
         from clipper.bus import Bus
         self.cfg = copy.deepcopy(DEFAULTS)
         self.cfg["feedback"]["sound"] = False
+        self.cfg["reward_alert"]["enabled"] = False  # в тестах без звука
         for path, v in over.items():
             sec, key = path.split("__")
             self.cfg[sec][key] = v
@@ -229,6 +230,24 @@ class TestFeatures(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(app.twitch.shouts, ["77"])
             self.assertIn("Друг", app.twitch.chat[-1])
             self.assertIn("12", app.twitch.chat[-1])
+
+    async def test_reward_plays_alert_sound(self):
+        import clipper.features as feat
+        with tempfile.TemporaryDirectory() as tmp:
+            app, f = self.make(tmp)
+            app.cfg["reward_alert"]["enabled"] = True
+            played = []
+            orig = feat.play_sound
+            feat.play_sound = lambda cfg: played.append(cfg["sound_file"])
+            try:
+                await f._reward({"reward": {"title": "Ненастроенная"}, "user_name": "u"})
+                app.cfg["reward_alert"]["enabled"] = False
+                await f._reward({"reward": {"title": "Ненастроенная"}, "user_name": "u"})
+            finally:
+                feat.play_sound = orig
+            self.assertEqual(len(played), 1)  # звук и для любой награды, но не когда выключен
+            self.assertTrue(played[0].endswith("reward.wav"))
+            self.assertTrue(Path(played[0]).exists())
 
     async def test_break_message_and_timer(self):
         with tempfile.TemporaryDirectory() as tmp:

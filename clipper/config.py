@@ -125,9 +125,15 @@ DEFAULTS: dict = {
         "timer_source": "", "timer_template": "Вернусь через {mm}:{ss}",
         "timer_done": "Уже возвращаюсь!",
     },
-    # награды за баллы канала: [{title, action, target, seconds}]
-    # action: shake / scene / filter / source / sound / clip / marker
+    # награды за баллы канала: [{title, action, target, seconds, cost, cooldown}]
+    # action: cam_<эффект> / shake / scene / filter / source / sound / clip / marker
     "rewards": [],
+    # эффекты камеры: какие источники считать камерой (первый найденный
+    # в сцене эфира), и верхний предел длительности эффекта
+    # raise_on_move: на время эффекта движения поднимать камеру над захватом экрана
+    "camera": {"sources": ["Камера"], "max_seconds": 15, "raise_on_move": True},
+    # звук, когда зритель купил награду (слышно стримеру); пусто — встроенная «монетка»
+    "reward_alert": {"enabled": True, "sound_file": ""},
     "raid": {
         "enabled": True, "shoutout": True, "sound_file": "",
         "chat_message": "{name}, спасибо за рейд! Всем {viewers} зрителям привет!",
@@ -208,6 +214,10 @@ def _apply(doc, changes: dict, defaults: dict | None) -> None:
                 for k in ("title", "action", "target"):
                     t[k] = str(r.get(k, ""))
                 t["seconds"] = float(r.get("seconds") or 0)
+                t["cost"] = int(float(r.get("cost") or 0))         # цена в баллах
+                t["cooldown"] = int(float(r.get("cooldown") or 0))  # общий кулдаун, с
+                if r.get("prompt"):
+                    t["prompt"] = str(r["prompt"])
                 aot.append(t)
             doc[key] = aot
         elif isinstance(value, dict) and (isinstance(d, dict) or d is None):

@@ -6,3 +6,4 @@ config.toml
 twitch_tokens.json
 markers.csv
 deaths.json
+camfx_restore.json

@@ -144,7 +144,15 @@ const TABS = [
   ["twitch","Twitch"], ["chat","Чат"], ["rewards","Награды"], ["auto","Авто-клипы"], ["obs","OBS"],
 ];
 const TARGETS = [["twitch","Клип на Twitch"],["obs","Файл через OBS"],["both","И то, и другое"]];
-const ACTIONS = [["shake","Тряска источника"],["scene","Сцена на время"],["filter","Фильтр на время"],
+// эффекты камеры: ключ, название, длительность (с), цена в баллах, кулдаун (с)
+const CAM_FX = [
+  ["pixel","Пиксели",15,50,60], ["bw","Чёрно-белое кино",15,50,60], ["acid","Кислота",15,50,60],
+  ["night","Ночное зрение",15,50,60], ["flip","Вверх ногами",15,50,60], ["mirror","Зеркало",15,50,60],
+  ["spin","Вертолёт",3,50,30], ["giant","Великан",10,50,60], ["tiny","Малыш",15,50,60],
+  ["jelly","Желе",5,50,30], ["dvd","DVD",15,50,60], ["shake","Землетрясение",3,50,30],
+];
+const ACTIONS = [...CAM_FX.map(([k, t]) => ["cam_" + k, "Камера: " + t]),
+  ["shake","Тряска источника"],["scene","Сцена на время"],["filter","Фильтр на время"],
   ["source","Показать источник"],["sound","Звук (.wav)"],["clip","Клип"],["marker","Маркер"]];
 
 // [путь, подпись, тип, подсказка, параметры]
@@ -199,6 +207,10 @@ const SCHEMA = {
     ["brb.timer_source","Текстовый источник таймера","input","Пусто — без таймера."],
     ["brb.timer_template","Текст таймера","text","{mm} и {ss} — минуты и секунды."],
     ["brb.timer_done","Когда время вышло","text"],
+    ["#","Эффекты камеры"],
+    ["camera.sources","Источники камеры","list","Через запятую. В сцене эфира эффект применяется к первому найденному, например «Камера, Камера клон»."],
+    ["camera.max_seconds","Максимум секунд на эффект","number","Любой эффект длится не дольше этого, даже если в награде указано больше.",{min:3,max:60,step:1}],
+    ["camera.raise_on_move","Камера поверх захвата экрана","bool","Пока идёт эффект движения (DVD, Великан и т.п.), камера поднимается над захватом экрана/окна/игры, потом возвращается на свой слой. Алерты и заглушка остаются сверху."],
     ["#","Подтверждение команд"],
     ["feedback.sound","Звук при команде","bool","Может попасть в эфир, если OBS захватывает звук рабочего стола."],
     ["feedback.sound_file","Свой звук (.wav)","text","Путь к файлу. Пусто — системный сигнал."],
@@ -307,6 +319,9 @@ function dash(){
       <button class="btn big ${o.hidden ? "on" : ""}" data-act="hide">${o.hidden ? "Убрать заглушку" : "Скрыть"}</button>
     </div>
     <div class="hint" style="margin-top:8px">Голосом: «${esc(ww)}${esc(S.cfg?.voice.clip_words?.[0] || "клип")}», «${esc(ww)}${esc(S.cfg?.voice.marker_words?.[0] || "маркер")}», «${esc(ww)}${esc(S.cfg?.replay.word)}», «${esc(ww)}${esc(S.cfg?.mute.word)}», «${esc(ww)}${esc(S.cfg?.hide.word)}».</div></div>`;
+  h += `<div class="card"><h3>Эффекты камеры</h3><div class="btns">` +
+    CAM_FX.map(([k, t]) => `<button class="btn small" data-cam="${k}">${esc(t)}</button>`).join("") +
+    `</div><div class="hint" style="margin-top:8px">То же, что награды зрителей. Длительность — как в таблице наград или по умолчанию.</div></div>`;
   h += `<div class="grid2"><div class="card"><h3>Сцены</h3><div class="btns">` +
     (scenes.length ? scenes.map(([w, s]) =>
       `<button class="btn ${o.scene && o.scene.toLowerCase() === s.toLowerCase() ? "on" : ""}" data-scene="${esc(s)}" title="«${esc(ww + w)}»">${esc(s)}</button>`).join("")
@@ -322,6 +337,10 @@ function dash(){
   renderClips(); renderLog(); renderLevel();
   $("#main").querySelectorAll("[data-act]").forEach(b => b.onclick = () => act(b.dataset.act));
   $("#main").querySelectorAll("[data-scene]").forEach(b => b.onclick = () => act("scene", {scene:b.dataset.scene}));
+  $("#main").querySelectorAll("[data-cam]").forEach(b => b.onclick = () => {
+    const rw = (S.cfg?.rewards || []).find(r => r.action === "cam_" + b.dataset.cam);
+    act("camfx", {value:{effect:b.dataset.cam, seconds:rw ? rw.seconds : 0}});
+  });
   $("#main").querySelectorAll("[data-death]").forEach(b => b.onclick = () => {
     const d = b.dataset.death;
     if (d === "reset") { if (confirm("Сбросить счётчик смертей?")) act("death_set", {value:0}); }
@@ -481,24 +500,54 @@ function rewardsTab(){
   const rows = S.cfg.rewards || [];
   const tgtHint = {shake:"источник", scene:"сцена", filter:"источник:фильтр", source:"источник", sound:"путь к .wav", clip:"—", marker:"—"};
   $("#main").innerHTML = datalists() + `<datalist id="dl_any">${[...(S.meta.inputs||[]), ...(S.meta.scenes||[])].map(s => `<option value="${esc(s)}">`).join("")}</datalist>
+    <div class="card"><h3>Звук при покупке награды</h3>
+      <div class="field"><label for="ra_on">Играть звук</label><div><label class="switch"><input type="checkbox" id="ra_on" ${S.cfg.reward_alert?.enabled ? "checked" : ""}><span></span></label></div>
+        <div class="help">Чтобы вы слышали, что зритель что-то купил. Звук идёт в устройство вывода Windows: если OBS захватывает «Звук рабочего стола» с него же, его услышат и зрители.</div></div>
+      <div class="field"><label for="ra_file">Свой звук (.wav)</label><div style="display:flex;gap:8px"><input type="text" id="ra_file" value="${esc(S.cfg.reward_alert?.sound_file || "")}" placeholder="пусто — встроенная 8-битная «монетка»"><button class="btn small" id="ra_test">▶ Послушать</button></div></div>
+    </div>
     <div class="card"><h3>Награды за баллы канала</h3>
-    <div class="hint" style="margin-bottom:10px">Создайте награду на Twitch (Панель автора → Баллы канала) и впишите её название точно так же. Сработает, когда зритель её купит.</div>
-    <table class="tbl"><thead><tr><th>Название награды</th><th>Действие</th><th>Цель</th><th>Сек.</th><th></th></tr></thead><tbody>` +
-    rows.map((r, i) => `<tr>
+    <div class="hint" style="margin-bottom:10px">Сработает, когда зритель купит награду с таким же названием. «Создать на Twitch» сам заведёт на канале награды, которых там ещё нет (нужно сначала сохранить таблицу).</div>
+    <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Название награды</th><th>Действие</th><th>Цель</th><th>Сек.</th><th>Цена</th><th>Кулдаун, с</th><th></th></tr></thead><tbody>` +
+    rows.map((r, i) => { const cam = (r.action || "").startsWith("cam_"); return `<tr>
       <td><input data-i="${i}" data-k="title" value="${esc(r.title)}"></td>
       <td><select data-i="${i}" data-k="action">${ACTIONS.map(([k, t]) => `<option value="${k}" ${k === r.action ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></td>
-      <td><input data-i="${i}" data-k="target" list="dl_any" value="${esc(r.target)}" placeholder="${esc(tgtHint[r.action] || "")}"></td>
-      <td style="width:70px"><input data-i="${i}" data-k="seconds" type="number" min="0" max="600" value="${esc(r.seconds ?? 0)}"></td>
+      <td><input data-i="${i}" data-k="target" list="dl_any" value="${esc(r.target)}" ${cam ? "disabled" : ""} placeholder="${cam ? "камера сама" : esc(tgtHint[r.action] || "")}"></td>
+      <td style="width:64px"><input data-i="${i}" data-k="seconds" type="number" min="0" max="600" value="${esc(r.seconds ?? 0)}"></td>
+      <td style="width:76px"><input data-i="${i}" data-k="cost" type="number" min="1" value="${esc(r.cost ?? 100)}"></td>
+      <td style="width:76px"><input data-i="${i}" data-k="cooldown" type="number" min="0" value="${esc(r.cooldown ?? 0)}"></td>
       <td style="white-space:nowrap"><button class="btn small" data-test="${i}" title="Проверить сейчас">▶</button>
-        <button class="btn small danger" data-del="${i}">✕</button></td></tr>`).join("") +
-    `</tbody></table><div class="btns" style="margin-top:10px"><button class="btn small" id="addrw">+ Добавить награду</button></div>
-    <div class="hint" style="margin-top:8px">Тряска — источник трясётся указанное время. Сцена — переключить и вернуть через N секунд (0 — не возвращать). Фильтр — «Камера:Размытие» включить на N секунд. Показать источник — на N секунд.</div></div>
+        <button class="btn small danger" data-del="${i}">✕</button></td></tr>`; }).join("") +
+    `</tbody></table></div><div class="btns" style="margin-top:10px">
+      <button class="btn small" id="addrw">+ Добавить награду</button>
+      <button class="btn small" id="addcam">+ Набор эффектов камеры</button>
+      <button class="btn small primary" id="syncrw">Создать на Twitch</button></div>
+    <div class="hint" style="margin-top:8px">Эффекты камеры сами находят камеру в сцене эфира и после эффекта возвращают её на место; несколько наград подряд идут по очереди. Цена и кулдаун нужны только для «Создать на Twitch» — у существующих наград они меняются на Twitch.</div></div>
     ${!(S.status.twitch || {}).ok ? `<div class="warn">Нужен вход в Twitch, иначе награды не придут.</div>` : ""}`;
   $("#main").querySelectorAll("tbody [data-k]").forEach(el => el.addEventListener("input", () => {
     const r = S.cfg.rewards[+el.dataset.i], k = el.dataset.k;
-    r[k] = k === "seconds" ? +el.value : el.value; dirty();
+    r[k] = ["seconds", "cost", "cooldown"].includes(k) ? +el.value : el.value; dirty();
     if (k === "action") rewardsTab();
   }));
+  S.cfg.reward_alert ||= {enabled:true, sound_file:""};
+  $("#ra_on").onchange = e => { S.cfg.reward_alert.enabled = e.target.checked; dirty(); };
+  $("#ra_file").oninput = e => { S.cfg.reward_alert.sound_file = e.target.value; dirty(); };
+  $("#ra_test").onclick = () => act("reward_sound");
+  $("#addcam").onclick = () => {
+    const have = new Set((S.cfg.rewards || []).map(r => r.action));
+    let n = 0;
+    for (const [k, t, sec, cost, cd] of CAM_FX) {
+      if (have.has("cam_" + k)) continue;
+      (S.cfg.rewards ||= []).push({title:t, action:"cam_" + k, target:"", seconds:sec, cost, cooldown:cd}); n++;
+    }
+    toast(n ? `Добавлено эффектов: ${n}. Сохраните, потом «Создать на Twitch».` : "Все эффекты уже в таблице");
+    dirty(); rewardsTab();
+  };
+  $("#syncrw").onclick = async () => {
+    if (Object.keys(diff(S.orig, S.cfg)).length) { toast("Сначала сохраните изменения"); return; }
+    try { const r = await api("/api/twitch/rewards/sync", {});
+      toast(`Создано: ${r.created.length}, уже были: ${r.skipped.length}${r.failed.length ? ", ошибки: " + r.failed.join("; ") : ""}`); }
+    catch(e){ toast("Не получилось: " + e.message); }
+  };
   $("#main").querySelectorAll("[data-del]").forEach(b => b.onclick = () => { S.cfg.rewards.splice(+b.dataset.del, 1); dirty(); rewardsTab(); });
   $("#main").querySelectorAll("[data-test]").forEach(b => b.onclick = () => act("reward_test", {value:S.cfg.rewards[+b.dataset.test]}));
   $("#addrw").onclick = () => { (S.cfg.rewards ||= []).push({title:"", action:"shake", target:"", seconds:2}); dirty(); rewardsTab(); };

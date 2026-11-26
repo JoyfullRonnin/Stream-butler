@@ -104,8 +104,6 @@ class App:
         self.interactive_twitch = interactive_twitch
         self.mic: MicListener | None = None
         self._last_level = 0.0
-        from .features import Features
-        self.features = Features(self)
         self.obs = OBS(cfg["obs"]["host"], cfg["obs"]["port"], cfg["obs"]["password"])
         self.twitch: TwitchAPI | None = None
         self.detector = MomentDetector(cfg["auto"])
@@ -115,6 +113,9 @@ class App:
         self.app_started = time.time()
         self.log = CsvLog(Path(cfg["output"]["log_file"]))
         self._tasks: set[asyncio.Task] = set()
+        # последним: дополнительным функциям нужны obs, очередь и т.д.
+        from .features import Features
+        self.features = Features(self)
 
     # --- приём событий из других потоков ---------------------------------
     def submit(self, trig: Trigger) -> None:
@@ -159,7 +160,16 @@ class App:
         elif kind == "death_set":
             await f.death(0, absolute=int(value or 0))
         elif kind == "reward_test":  # проверить действие награды без Twitch
+            f.reward_alert()
             await f.reward_action(value or {}, "панель")
+        elif kind == "reward_sound":  # прослушать звук награды
+            f.reward_alert()
+        elif kind == "camfx":  # кнопка эффекта камеры на пульте
+            v = value if isinstance(value, dict) else {"effect": value}
+            # не ждём конца: эффект длится секунды, а кнопка должна ответить сразу
+            task = asyncio.create_task(f.camfx.run(str(v.get("effect")), v.get("seconds") or None))
+            task.add_done_callback(lambda t: not t.cancelled() and t.exception() and print(
+                f">>> эффект камеры не выполнен: {t.exception()}"))
         else:
             raise ValueError(f"неизвестное действие {kind}")
 
@@ -444,6 +454,10 @@ class App:
             self.bus.set_status("events", ok=False)
 
         await self.features.death(0)  # показать счётчик смертей в OBS и панели
+        try:  # камера после эффекта, прерванного закрытием программы
+            await asyncio.to_thread(self.features.camfx.recover)
+        except Exception as e:
+            print(f"[камера] проверка после запуска не удалась ({e})")
 
         mic = None
         if cfg["voice"]["enabled"] or cfg["auto"]["enabled"]:
