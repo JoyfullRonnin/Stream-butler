@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 from aiohttp import WSMsgType, web
 
+from ..obs import error_text as obs_error_text  # noqa: E402
 from ..paths import personal_overlays  # noqa: E402
 
 if TYPE_CHECKING:
@@ -41,18 +42,6 @@ def clean_changes(changes: dict) -> dict:
         if not obs:
             changes.pop("obs")
     return changes
-
-
-def obs_error_text(e: Exception) -> str:
-    """Понятная причина, почему не удалось подключиться к OBS."""
-    msg = str(e)
-    if isinstance(e, ConnectionRefusedError) or "10061" in msg or "refused" in msg.lower():
-        return "OBS не запущен или в нём выключен WebSocket-сервер (Инструменты → Настройки WebSocket-сервера)."
-    if "auth" in msg.lower() or "4009" in msg or "password" in msg.lower():
-        return "OBS отказал: неверный пароль WebSocket."
-    if isinstance(e, TimeoutError) or "timed out" in msg.lower():
-        return "OBS не ответил вовремя: проверьте адрес и порт."
-    return msg[:300] or type(e).__name__
 
 
 def same_origin(request) -> bool:
@@ -228,6 +217,17 @@ def make_app(ctl: Controller) -> web.Application:
     @routes.post("/api/update/check")
     async def update_check(request):
         return web.json_response({"ok": True, **(await ctl.check_updates())})
+
+    @routes.post("/api/open-url")
+    async def open_url_route(request):
+        """Окно программы (pywebview) не открывает внешние ссылки само:
+        панель просит открыть их браузером по умолчанию."""
+        from ..osutil import open_url
+        url = str((await request.json()).get("url", ""))
+        if not url.startswith("https://"):
+            return web.json_response({"ok": False, "error": "только https-ссылки"}, status=400)
+        ok = await asyncio.to_thread(open_url, url)
+        return web.json_response({"ok": ok})
 
     @routes.post("/api/open")
     async def open_path(request):

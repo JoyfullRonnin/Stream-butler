@@ -4,19 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stream Butler</title>
+<meta name="description" content="Панель Stream Butler: голосовые команды, клипы, сцены и эффекты камеры для стрима в OBS и Twitch.">
 <style>
+/* Hallmark · checked · shape: app screen · genre: atmospheric · redesign: polish · posture: restrained */
+/* Hallmark · dismissed F7 · nine form inputs share one field recipe on purpose so every settings tab reads the same */
 /* Панель подстраивается под место, где её открыли:
    док OBS (узко) → окно программы → полноэкранный монитор (боковое меню).
    1rem плавно растёт с шириной окна, все размеры заданы в rem/em. */
 :root{
   --bg:#18171c; --panel:#222129; --panel2:#2b2a33; --line:#3a3944; --text:#ecebf2;
   --muted:#9c9aab; --accent:#9146ff; --accent2:#a970ff; --ok:#3ecf8e; --bad:#ff5c6c;
-  --warn:#f5b942; --live:#ff3b4f; --radius:.75rem; --gap:clamp(.6rem, 1vw, 1rem);
+  --warn:#f5b942; --live:#c9243a; --radius:.75rem; --gap:clamp(.6rem, 1vw, 1rem);
   --side:15rem;
-  font-family:"Segoe UI", system-ui, sans-serif; color-scheme:dark;
+  /* светлый текст на цветном фоне: чуть тонированный, не чистый белый */
+  --ink-strong:#f7f5ff; --on-accent:#f7f5ff;
+  --accent-fill:#8438f5; --accent-fill-hover:#7a30e6;   /* кнопка: белый текст 5:1 и выше */
+  --selected:#33284d;
+  --danger-bg:#3a2530; --danger-line:#6b3344; --info-bg:#2a2540; --info-line:#4b3d80;
+  --warn-bg:#3b3220; --warn-line:#6b5a2a; --warn-ink:#f3d99a;
+  --meter-lo:#3ecf8e; --meter-mid:#c6d65a; --meter-hi:#ff5c6c; --mark:#f7f5ff;
+  --log-ink:#c9c7d6; --log-time:#928fa3;
+  --savebar-bg:#2a2340; --savebar-ink:#d8cdfa; --toast-bg:#33313d;
+  --font-ui:"Segoe UI", system-ui, sans-serif; --font-mono:Consolas, "Cascadia Mono", monospace;
+  font-family:var(--font-ui); color-scheme:dark;
 }
 html{font-size:clamp(14px, calc(10px + .3vw), 20px)}
 *{box-sizing:border-box}
+html,body{overflow-x:clip}
 body{margin:0;background:var(--bg);color:var(--text);line-height:1.4}
 button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--accent2)}
@@ -30,7 +44,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px so
 .pills{display:flex;gap:.4rem;flex-wrap:wrap}
 .pill{display:inline-flex;align-items:center;gap:.4rem;padding:.2rem .65rem;border-radius:99px;background:var(--panel2);font-size:.85rem;color:var(--muted);white-space:nowrap}
 .pill i{width:.55rem;height:.55rem;border-radius:50%;background:var(--muted);display:inline-block;flex:none}
-.pill.ok i{background:var(--ok)} .pill.bad i{background:var(--bad)} .pill.live{background:var(--live);color:#fff} .pill.live i{background:#fff}
+.pill.ok i{background:var(--ok)} .pill.bad i{background:var(--bad)} .pill.live{background:var(--live);color:var(--ink-strong)} .pill.live i{background:var(--ink-strong)}
 .pill em{font-style:normal;overflow:hidden;text-overflow:ellipsis}
 nav{display:flex;gap:.15rem;flex-wrap:wrap;margin-top:.6rem}
 nav button{background:none;border:0;padding:.55rem .8rem;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap;border-radius:.4rem .4rem 0 0}
@@ -39,33 +53,34 @@ nav button.on{color:var(--text);border-color:var(--accent)}
 
 /* ---------- содержимое ---------- */
 main{max-width:min(100%, 72rem);margin:0 auto;padding:var(--gap) var(--gap) 6rem;container-type:inline-size;container-name:main}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:1rem;margin-bottom:var(--gap);container-type:inline-size;min-width:0}
-.card h3{margin:0 0 .7rem;font-size:.85rem;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600}
-.banner{border-radius:var(--radius);padding:.75rem .9rem;margin-bottom:var(--gap);background:#3a2530;border:1px solid #6b3344}
-.banner.info{background:#2a2540;border-color:#4b3d80}
+.card{color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:1rem;margin-bottom:var(--gap);container-type:inline-size;min-width:0}
+.card h3{margin:0 0 .7rem;font-size:.95rem;font-weight:600;color:var(--text);text-wrap:balance}
+.banner{border-radius:var(--radius);padding:.75rem .9rem;margin-bottom:var(--gap);background:var(--danger-bg);border:1px solid var(--danger-line)}
+.banner.info{background:var(--info-bg);border-color:var(--info-line)}
 .banner b{display:block;margin-bottom:.3rem}
 .btns{display:flex;flex-wrap:wrap;gap:.55rem}
-.btn{background:var(--panel2);border:1px solid var(--line);border-radius:.55rem;padding:.55rem 1rem;cursor:pointer;transition:background .15s,border-color .15s;min-height:2.4rem}
+.btn{white-space:nowrap;background:var(--panel2);border:1px solid var(--line);border-radius:.55rem;padding:.55rem 1rem;cursor:pointer;transition:background .15s,border-color .15s;min-height:2.4rem}
 .btn:hover{border-color:var(--accent2)} .btn:active{transform:translateY(1px)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.btn.primary:hover{background:var(--accent2)}
+.btn.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--on-accent)}
+.btn.primary:hover{background:var(--accent-fill-hover);border-color:var(--accent2)}
 .btn.big{padding:.8rem 1.3rem;font-weight:600;font-size:1.05rem}
-.btn.on{border-color:var(--accent);background:#33284d}
-.btn.small{padding:.3rem .65rem;font-size:.85rem;min-height:2rem}
+.btn.on{border-color:var(--accent);background:var(--selected)}
+.btn.small{padding:.3rem .65rem;font-size:.85rem;min-height:2.3rem}
+@media (pointer: coarse){ .btn, .btn.small{min-height:2.75rem} }
 .btn.danger:hover{border-color:var(--bad)}
-.btn:disabled{opacity:.5;cursor:default}
+.btn:disabled{opacity:.55;cursor:not-allowed;background:var(--panel);color:var(--muted);border-color:var(--line)}
 /* кнопки, которые растягиваются по ширине карточки ровной сеткой */
 .btns.fill{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--min,7.5rem),1fr))}
-.btns.fill .btn{text-align:center}
+.btns.fill .btn{text-align:center;overflow:hidden;text-overflow:ellipsis}
 .meter{position:relative;height:1.5rem;border-radius:.45rem;background:var(--panel2);overflow:hidden}
-.meter .fill{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#3ecf8e,#c6d65a 70%,#ff5c6c);transition:width .08s linear}
-.meter .mark{position:absolute;top:0;bottom:0;width:2px;background:#fff;opacity:.7}
+.meter .fill{position:absolute;inset:0;transform-origin:left center;transform:scaleX(0);background:linear-gradient(90deg,var(--meter-lo),var(--meter-mid) 70%,var(--meter-hi));transition:transform .08s linear}
+.meter .mark{position:absolute;top:0;bottom:0;width:2px;background:var(--mark);opacity:.7}
 .meter .mark.loud{background:var(--warn)}
 .meta-row{display:flex;justify-content:space-between;gap:.7rem;color:var(--muted);font-size:.85rem;margin-top:.45rem;flex-wrap:wrap}
 .counter{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
 .counter .n{font-size:1.9rem;font-weight:700;min-width:3rem;text-align:center;font-variant-numeric:tabular-nums}
-.log{font-family:Consolas,monospace;font-size:.85rem;line-height:1.45;max-height:22rem;overflow:auto;white-space:pre-wrap;word-break:break-word;color:#c9c7d6}
-.log .hl{color:#fff;font-weight:600} .log .err{color:var(--bad)} .log .t{color:#6f6d7d}
+.log{font-family:var(--font-mono);font-size:.85rem;line-height:1.45;max-height:22rem;overflow:auto;white-space:pre-wrap;word-break:break-word;color:var(--log-ink)}
+.log .hl{color:var(--ink-strong);font-weight:600} .log .err{color:var(--bad)} .log .t{color:var(--log-time)}
 .clips{display:flex;flex-direction:column;gap:.45rem;max-height:18rem;overflow:auto}
 .clip{display:flex;gap:.7rem;align-items:baseline;font-size:.9rem;flex-wrap:wrap}
 .clip .t{color:var(--muted);font-variant-numeric:tabular-nums}
@@ -102,36 +117,40 @@ main{max-width:min(100%, 72rem);margin:0 auto;padding:var(--gap) var(--gap) 6rem
 @container (max-width: 30rem){ .field{grid-template-columns:1fr} }
 .field input[type=text],.field input[type=number],.field input[type=password],.field select,.field textarea,.tbl input,.tbl select,.inp{
   width:100%;background:var(--bg);border:1px solid var(--line);border-radius:.5rem;padding:.5rem .65rem;outline:none;min-height:2.3rem}
-.field input:focus,.field select:focus,.tbl input:focus,.tbl select:focus,.inp:focus{border-color:var(--accent2)}
+/* фокус — кольцом outline (общее :focus-visible), рамка поля не меняется */
 .range{display:flex;align-items:center;gap:.7rem}
 .range input{flex:1;accent-color:var(--accent)}
 .range output{min-width:3.2rem;text-align:right;font-variant-numeric:tabular-nums}
 .switch{position:relative;width:2.85rem;height:1.6rem;display:inline-block;vertical-align:middle}
 .switch input{opacity:0;width:0;height:0}
-.switch span{position:absolute;inset:0;border-radius:99px;background:var(--panel2);border:1px solid var(--line);transition:.15s;cursor:pointer}
-.switch span:after{content:"";position:absolute;left:.2rem;top:50%;transform:translateY(-50%);width:1.05rem;height:1.05rem;border-radius:50%;background:var(--muted);transition:.15s}
+.switch span{position:absolute;inset:0;border-radius:99px;background:var(--panel2);border:1px solid var(--line);transition:background-color .15s ease-out,border-color .15s ease-out;cursor:pointer}
+.switch span:after{content:"";position:absolute;left:.2rem;top:50%;transform:translateY(-50%);width:1.05rem;height:1.05rem;border-radius:50%;background:var(--muted);transition:transform .15s ease-out,background-color .15s ease-out}
 .switch input:checked+span{background:var(--accent);border-color:var(--accent)}
-.switch input:checked+span:after{left:calc(100% - 1.25rem);background:#fff}
+.switch input:checked+span:after{transform:translate(calc(1.4rem - 2px),-50%);background:var(--ink-strong)}
 .switch input:focus-visible+span{outline:2px solid var(--accent2);outline-offset:2px}
-.warn{background:#3b3220;border:1px solid #6b5a2a;color:#f3d99a;border-radius:.55rem;padding:.55rem .7rem;font-size:.9rem;margin:.7rem 0 var(--gap)}
+.warn{background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn-ink);border-radius:.55rem;padding:.55rem .7rem;font-size:.9rem;margin:.7rem 0 var(--gap)}
 .card .warn:last-child{margin-bottom:0}
 .tbl{width:100%;border-collapse:collapse}
 .tbl th{text-align:left;font-weight:500;color:var(--muted);font-size:.85rem;padding:.3rem .4rem}
 .tbl td{padding:.3rem .4rem;vertical-align:middle}
 .scroll-x{overflow-x:auto}
 .progress{height:.5rem;background:var(--panel2);border-radius:99px;overflow:hidden}
-.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.progress i{display:block;height:100%;transform-origin:left center;transform:scaleX(0);background:var(--accent);transition:transform .3s ease-out}
 .card.narrow{max-width:56rem;margin-left:0}
 .row{display:flex;gap:.55rem;flex-wrap:wrap;align-items:center}
 .row > .grow{flex:1;min-width:12rem}
 
 /* ---------- нижняя панель и уведомления ---------- */
-.savebar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#2a2340;border-top:1px solid var(--accent);padding:.7rem var(--gap);display:none;justify-content:flex-end;align-items:center;gap:.7rem;flex-wrap:wrap}
+.savebar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--savebar-bg);border-top:1px solid var(--accent);padding:.7rem var(--gap);display:none;justify-content:flex-end;align-items:center;gap:.7rem;flex-wrap:wrap}
 .savebar.show{display:flex}
-.savebar span{margin-right:auto;color:#d8cdfa}
-.toast{position:fixed;left:50%;bottom:5rem;transform:translateX(-50%);background:#33313d;border:1px solid var(--line);padding:.65rem 1rem;border-radius:.65rem;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:90vw}
+.savebar span{margin-right:auto;color:var(--savebar-ink)}
+.toast{position:fixed;left:50%;bottom:5rem;transform:translateX(-50%);background:var(--toast-bg);border:1px solid var(--line);padding:.65rem 1rem;border-radius:.65rem;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:90vw}
 .toast.show{opacity:1}
-.code{font-family:Consolas,monospace;font-size:1.6rem;letter-spacing:3px;font-weight:700;color:#fff}
+.code{font-family:var(--font-mono);font-size:1.6rem;letter-spacing:3px;font-weight:700;color:var(--ink-strong)}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{transition-duration:0s !important;animation-duration:0s !important;scroll-behavior:auto !important}
+}
 
 /* ---------- узко: док OBS ---------- */
 @media (max-width: 600px){
@@ -173,14 +192,14 @@ body.wiz-on > header, body.wiz-on > main, body.wiz-on > .savebar{display:none !i
 .wiz-steps{display:flex;gap:.3rem;flex:1 1 100%}
 .wiz-steps i{flex:1;height:.3rem;border-radius:99px;background:var(--panel2)}
 .wiz-steps i.done{background:var(--accent2)} .wiz-steps i.cur{background:var(--accent)}
-.wiz-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(1rem, 3vw, 2rem);container-type:inline-size}
-.wiz-card h2{margin:0 0 .4rem;font-size:1.5rem;line-height:1.2}
+.wiz-card{color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(1rem, 3vw, 2rem);container-type:inline-size}
+.wiz-card h2{margin:0 0 .4rem;font-size:1.5rem;line-height:1.2;text-wrap:balance}
 .wiz-card .lead{color:var(--muted);margin:0 0 1.1rem}
 .wiz-foot{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
 .wiz-foot .grow{flex:1}
 .ok-line{color:var(--ok);font-weight:600} .bad-line{color:var(--bad)}
-.heard{font-family:Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:.5rem;padding:.6rem .8rem;min-height:2.6rem;margin-top:.6rem}
-.big-say{font-size:1.6rem;font-weight:700;color:#fff;margin:.3rem 0}
+.heard{font-family:var(--font-mono);background:var(--bg);border:1px solid var(--line);border-radius:.5rem;padding:.6rem .8rem;min-height:2.6rem;margin-top:.6rem}
+.big-say{font-size:1.6rem;font-weight:700;color:var(--ink-strong);margin:.3rem 0}
 .checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,11rem),1fr));gap:.4rem}
 .check{display:flex;align-items:center;gap:.5rem;background:var(--panel2);border:1px solid var(--line);border-radius:.5rem;padding:.45rem .6rem;cursor:pointer}
 .check input{accent-color:var(--accent);width:1.05rem;height:1.05rem}
@@ -195,7 +214,7 @@ body.wiz-on > header, body.wiz-on > main, body.wiz-on > .savebar{display:none !i
   </div>
   <nav id="nav"></nav>
 </header>
-<main id="main"></main>
+<main id="main"><noscript><div class="banner">Для панели Stream Butler нужен JavaScript: включите его в браузере или откройте панель в окне программы.</div></noscript></main>
 <div class="savebar" id="savebar">
   <span>Есть несохранённые изменения</span>
   <button class="btn" id="revert">Отменить</button>
@@ -336,7 +355,7 @@ const I18N = {en: {
 "Действия":"Actions","Микрофон выкл.":"Mic off","Убрать заглушку":"Remove cover","Скрыть":"Hide",
 "Голосом:":"By voice:",
 "То же, что награды зрителей. Длительность — как в таблице наград или по умолчанию.":"Same as viewer rewards. Duration comes from the rewards table or the default.",
-"Сцен для голоса пока нет — добавьте на вкладке «Сцены».":"No voice scenes yet. Add some on the Scenes tab.",
+"Сцен для голоса пока нет.":"No voice scenes yet.","Настроить сцены":"Set up scenes","Жду сигнал микрофона…":"Waiting for the microphone…","Микрофон не слушается: {e}":"Microphone is not listening: {e}","нет сигнала":"no signal",
 "Смерти":"Deaths","Сброс":"Reset","В чате:":"In chat:","выключено":"off","События":"Events",
 "Сбросить счётчик смертей?":"Reset the death counter?",
 "Вход в Twitch":"Twitch sign-in","Откройте {link} и подтвердите код:":"Open {link} and confirm the code:",
@@ -345,7 +364,7 @@ const I18N = {en: {
 "Клипы, маркеры и сообщения в чат работают после входа.":"Clips, markers and chat messages work after you sign in.",
 "Войти в Twitch":"Sign in to Twitch","Пока тихо.":"Nothing yet.",
 "голос":"voice","чат":"chat","авто":"auto","панель":"panel","награда":"reward","клип":"clip","маркер":"marker",
-"эфир":"stream","Клипов пока нет.":"No clips yet.",
+"эфир":"stream","Клипов пока нет. Скажите «{s}» или нажмите «Клип» — здесь появится ссылка.":"No clips yet. Say “{s}” or press Clip and the link shows up here.",
 "норма: слушаю речь…":"baseline: listening…","норма {b} · крик от {l} dB":"baseline {b} · shout from {l} dB",
 "гейт открыт":"gate open","гейт закрыт":"gate closed",
 "задан — оставьте пустым, чтобы не менять":"set; leave empty to keep it","не задан":"not set",
@@ -489,6 +508,15 @@ async function api(path, body){
   if (!r.ok || j.ok === false) throw new Error(j.error || r.statusText);
   return j;
 }
+// В окне программы (pywebview) внешние ссылки открывает сама программа:
+// встроенное окно браузер по умолчанию не запускает.
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest('a[href^="https://"]');
+  if (!a || !window.pywebview) return;
+  e.preventDefault();
+  api("/api/open-url", {url: a.href}).catch(err => toast(t("Не получилось: ") + err.message));
+}, true);
+
 async function act(kind, extra={}){
   try { await api("/api/action", {kind, ...extra}); }
   catch(e){ toast(t("Не получилось: ") + e.message); }
@@ -688,13 +716,13 @@ function dash(){
     </div>
     <div class="hint" style="margin-top:.6rem">${t("Голосом:")} ${[S.cfg?.voice.clip_words?.[0], S.cfg?.voice.marker_words?.[0],
       S.cfg?.replay.word, S.cfg?.mute.word, S.cfg?.hide.word].filter(Boolean).map(say).join(", ")}.</div></div>`;
-  h += `<div class="card a-cam"><h3>${t("Эффекты камеры")}</h3><div class="btns fill" style="--min:8.5rem">` +
+  h += `<div class="card a-cam"><h3>${t("Эффекты камеры")}</h3><div class="btns fill" style="--min:9.5rem">` +
     CAM_FX.map(([k, n]) => `<button class="btn small" data-cam="${k}">${esc(t(n))}</button>`).join("") +
     `</div><div class="hint" style="margin-top:.6rem">${t("То же, что награды зрителей. Длительность — как в таблице наград или по умолчанию.")}</div></div>`;
   h += `<div class="card a-scn"><h3>${t("Сцены")}</h3><div class="btns${scenes.length ? " fill" : ""}" style="--min:7rem">` +
     (scenes.length ? scenes.map(([w, s]) =>
       `<button class="btn ${o.scene && o.scene.toLowerCase() === s.toLowerCase() ? "on" : ""}" data-scene="${esc(s)}" title="«${esc(ww + w)}»">${esc(s)}</button>`).join("")
-      : `<span class="empty">${t("Сцен для голоса пока нет — добавьте на вкладке «Сцены».")}</span>`) +
+      : `<span class="empty">${t("Сцен для голоса пока нет.")}</span> <button class="btn small" data-goto="scenes">${t("Настроить сцены")}</button>`) +
     `</div></div>
     <div class="card a-dth"><h3>${t("Смерти")}</h3><div class="counter">
       <button class="btn" data-death="-1">−</button><span class="n">${(st.deaths || {}).count ?? 0}</span>
@@ -705,6 +733,7 @@ function dash(){
   $("#main").innerHTML = h;
   renderClips(); renderLog(); renderLevel();
   $("#main").querySelectorAll("[data-act]").forEach(b => b.onclick = () => act(b.dataset.act));
+  $("#main").querySelectorAll("[data-goto]").forEach(b => b.onclick = () => { S.tab = b.dataset.goto; render(); loadMeta(); });
   $("#main").querySelectorAll("[data-scene]").forEach(b => b.onclick = () => act("scene", {scene:b.dataset.scene}));
   $("#main").querySelectorAll("[data-cam]").forEach(b => b.onclick = () => {
     const rw = (S.cfg?.rewards || []).find(r => r.action === "cam_" + b.dataset.cam);
@@ -725,15 +754,15 @@ function authCard(){
     <div class="code" style="margin:.55rem 0">${esc(a.code)}</div>
     <div class="hint">${t("После подтверждения программа перезапустится сама.")}</div></div>`;
   if (a && a.error) return `<div class="banner"><b>${t("Вход не удался")}</b>${esc(a.error)}
-    <div style="margin-top:.6rem"><button class="btn small" id="login">${t("Попробовать снова")}</button></div></div>`;
+    <div style="margin-top:.6rem"><button class="btn small" data-login>${t("Попробовать снова")}</button></div></div>`;
   const tw = S.status.twitch || {};
   return `<div class="banner info"><b>${t("Нужно войти в Twitch")}</b>${esc(tw.error || t("Клипы, маркеры и сообщения в чат работают после входа."))}
-    <div style="margin-top:.6rem"><button class="btn primary small" id="login">${t("Войти в Twitch")}</button></div></div>`;
+    <div style="margin-top:.6rem"><button class="btn primary small" data-login>${t("Войти в Twitch")}</button></div></div>`;
 }
 function bindAuth(){
-  const b = $("#login");
-  if (b) b.onclick = async () => { b.disabled = true; S.auth = {waiting:true};
-    try { await api("/api/twitch/login", {}); } catch(e){ toast(e.message); b.disabled = false; } };
+  // кнопок входа может быть несколько (пульт под мастером и сам мастер): привязываем все
+  document.querySelectorAll("[data-login]").forEach(b => b.onclick = async () => { b.disabled = true; S.auth = {waiting:true};
+    try { await api("/api/twitch/login", {}); } catch(e){ toast(e.message); b.disabled = false; } });
 }
 
 function renderLog(){
@@ -754,14 +783,17 @@ function renderClips(){
     return `<div class="clip"><span class="t">${esc((r.time || "").slice(11))}</span>
       <span class="tag">${r.kind === "clip" ? t("клип") : t("маркер")} · ${esc(src[r.source] || r.source)}</span>
       ${r.stream_time ? `<span class="hint">${t("эфир")} ${esc(r.stream_time)}</span>` : ""}${link}</div>`;
-  }).join("") || `<span class="empty">${t("Клипов пока нет.")}</span>`;
+  }).join("") || `<span class="empty">${t("Клипов пока нет. Скажите «{s}» или нажмите «Клип» — здесь появится ссылка.", {s: esc(((S.cfg?.voice.wake_word || "") + " " + (S.cfg?.voice.clip_words?.[0] || t("клип"))).trim())})}</span>`;
 }
 function renderLevel(){
   const m = $("#meter"); if (!m) return;
   const L = S.level, pct = db => Math.max(0, Math.min(100, (db + 60) / 60 * 100));
   const [fill, base, loud] = m.children;
-  if (!L) { fill.style.width = "0"; return; }
-  fill.style.width = pct(L.db) + "%";
+  if (!L) { fill.style.transform = "scaleX(0)";
+    const mic = S.status.mic || {};
+    $("#lv").textContent = mic.ok === false ? t("Микрофон не слушается: {e}", {e: mic.error || t("нет сигнала")}) : t("Жду сигнал микрофона…");
+    return; }
+  fill.style.transform = `scaleX(${pct(L.db) / 100})`;
   base.style.display = L.base == null ? "none" : ""; if (L.base != null) base.style.left = pct(L.base) + "%";
   loud.style.display = L.loud == null ? "none" : ""; if (L.loud != null) loud.style.left = pct(L.loud) + "%";
   $("#lv").textContent = `${L.db.toFixed(1)} dB`;
@@ -838,7 +870,7 @@ function twitchCard(){
   const tw = S.status.twitch || {};
   if (tw.need_login || S.auth) return authCard();
   return `<div class="card"><h3>${t("Аккаунт")}</h3>${tw.ok ? t("Вход выполнен: {login}", {login: `<b>${esc(tw.login)}</b>`}) : esc(tw.error || t("нет входа"))}
-    <div style="margin-top:.6rem"><button class="btn small" id="login">${tw.ok ? t("Войти заново") : t("Войти в Twitch")}</button></div></div>`;
+    <div style="margin-top:.6rem"><button class="btn small" data-login>${tw.ok ? t("Войти заново") : t("Войти в Twitch")}</button></div></div>`;
 }
 
 // ---------- вкладка «Приложение» ----------
@@ -860,7 +892,7 @@ function langCard(){
     <div class="field"><label for="lang_preset">${t("Слова команд для языка")}</label><div><label class="switch"><input type="checkbox" id="lang_preset" checked><span></span></label></div>
       <div class="help" id="lang_preset_help"></div></div>
     <div class="row" style="margin-top:.4rem"><button class="btn primary" id="lang_go"></button><span class="hint grow" id="lang_state"></span></div>
-    <div class="progress" id="lang_prog" style="margin-top:.6rem;${job && !job.done && !job.error ? "" : "display:none"}"><i style="width:${Math.round((job?.progress || 0) * 100)}%"></i></div>
+    <div class="progress" id="lang_prog" style="margin-top:.6rem;${job && !job.done && !job.error ? "" : "display:none"}"><i style="transform:scaleX(${job?.progress || 0})"></i></div>
   </div>`;
 }
 function dataCard(){
@@ -973,7 +1005,7 @@ function onModelEvent(m){
   if (m.done) { toast(t("Модель {name} скачана", {name: m.name})); S.catalog = null; }
   if (m.error) toast(t("Модель не скачалась: {e}", {e: m.error}));
   const bar = $("#lang_prog");
-  if (bar) { bar.style.display = m.done || m.error ? "none" : ""; bar.firstElementChild.style.width = Math.round((m.progress || 0) * 100) + "%"; }
+  if (bar) { bar.style.display = m.done || m.error ? "none" : ""; bar.firstElementChild.style.transform = `scaleX(${m.progress || 0})`; }
   if (W.on) { const st = $("#wz_mstate");
     if (st) st.textContent = m.error ? t("Ошибка: {e}", {e: m.error}) : m.done ? "" : t("Скачиваю {name}: {p}%", {name: m.name, p: Math.round((m.progress || 0) * 100)}); }
   if (S.tab === "app" && (m.done || m.error)) render(); else updateLangControls();
@@ -1002,7 +1034,7 @@ async function openWizard(){
 async function closeWizard(done){
   try { await api("/api/wizard/dry", {on:false}); } catch(e){}
   if (done) { try { await api("/api/wizard/done", {}); } catch(e){} await sleep(1000); await loadConfig(); }
-  W.on = false; document.body.classList.remove("wiz-on");
+  W.on = false; document.body.classList.remove("wiz-on"); document.getElementById("wizard")?.remove();
   S.tab = "dash"; render();
 }
 async function wizGo(delta){
@@ -1056,7 +1088,7 @@ function wizRender(){
 function wizLevel(){
   const m = $("#wz_meter"); if (!m) return;
   const L = S.level, pct = db => Math.max(0, Math.min(100, (db + 60) / 60 * 100));
-  m.firstElementChild.style.width = L ? pct(L.db) + "%" : "0";
+  m.firstElementChild.style.transform = `scaleX(${L ? pct(L.db) / 100 : 0})`;
   const lv = $("#wz_lv"); if (lv) lv.textContent = L ? `${L.db.toFixed(1)} dB` : "—";
 }
 function wizVoice(m){
@@ -1085,7 +1117,7 @@ const WIZ = {
       <select id="wz_model" class="inp" ${models.length ? "" : "disabled"}>${models.length ? models.map(m =>
         `<option value="${esc(m.name)}" ${m.name === def ? "selected" : ""}>${esc(modelLabel(m))}${(S.catalog.installed || []).includes(m.name) ? " ✓" : ""}</option>`).join("")
         : `<option>${t("Загружаю список моделей…")}</option>`}</select>
-      <div class="progress" id="lang_prog" style="margin-top:.8rem;${busy ? "" : "display:none"}"><i style="width:${Math.round((job?.progress || 0) * 100)}%"></i></div>
+      <div class="progress" id="lang_prog" style="margin-top:.8rem;${busy ? "" : "display:none"}"><i style="transform:scaleX(${job?.progress || 0})"></i></div>
       <div class="hint" id="wz_mstate" style="margin-top:.5rem">${busy ? t("Скачиваю {name}: {p}%", {name: job.name, p: Math.round((job.progress || 0) * 100)}) : ""}</div>`;
   },
 

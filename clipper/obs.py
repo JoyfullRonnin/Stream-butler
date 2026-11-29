@@ -261,3 +261,15 @@ def probe(host: str, port: int, password: str) -> dict:
             cl.disconnect()
         except Exception:
             pass
+
+
+def error_text(e: Exception) -> str:
+    """Понятная причина, почему не удалось подключиться к OBS."""
+    msg = str(e)
+    if isinstance(e, ConnectionRefusedError) or "10061" in msg or "refused" in msg.lower():
+        return "OBS не запущен или в нём выключен WebSocket-сервер (Инструменты → Настройки WebSocket-сервера)."
+    if "auth" in msg.lower() or "4009" in msg or "password" in msg.lower():
+        return "OBS отказал: неверный пароль WebSocket."
+    if isinstance(e, TimeoutError) or "timed out" in msg.lower():
+        return "OBS не ответил вовремя: проверьте адрес и порт."
+    return msg[:300] or type(e).__name__

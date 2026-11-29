@@ -4,7 +4,6 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-import webbrowser
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -50,10 +49,9 @@ class TwitchAuth:
         print(f"Открой {d['verification_uri']} и подтверди код: {d['user_code']}")
         if on_code:
             on_code(d["verification_uri"], d["user_code"])
-        try:
-            webbrowser.open(d["verification_uri"])
-        except Exception:
-            pass
+        from .osutil import open_url
+        if not open_url(d["verification_uri"]):
+            print("Браузер не открылся сам: открой ссылку выше вручную.")
         interval = d.get("interval", 5)
         deadline = time.time() + d.get("expires_in", 1800)
         while time.time() < deadline:

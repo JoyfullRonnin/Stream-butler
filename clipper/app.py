@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .audio import MicListener
 from .bus import Bus
+from .obs import error_text as obs_error_text
 from .chat import run_chat
 from .detector import MomentDetector
 from .events import ChatMessage, Trigger
@@ -209,7 +210,7 @@ class App:
                     # сцену могли переключить прямо в OBS, не голосом
                     await self.features.on_scene(st["scene"])
             except Exception as e:
-                self.bus.set_status("obs", ok=False, error=str(e)[:200])
+                self.bus.set_status("obs", ok=False, error=obs_error_text(e)[:200])
             await asyncio.sleep(1)
 
     async def _check_scenes(self) -> None:
@@ -412,7 +413,7 @@ class App:
             if cfg["obs"]["start_replay_buffer"] and await asyncio.to_thread(self.obs.ensure_replay_buffer):
                 print("[obs] буфер повтора запущен")
         except Exception as e:
-            print(f"[obs] не подключился ({e}). Проверь: Инструменты -> Настройки WebSocket-сервера")
+            print(f"[obs] не подключился: {obs_error_text(e)}")
         await self._check_scenes()
 
         if cfg["twitch"]["client_id"]:
