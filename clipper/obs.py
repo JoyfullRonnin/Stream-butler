@@ -228,3 +228,36 @@ def rename_replay(path: str, tag: str) -> str:
         except OSError:
             break
     return path
+
+
+def websocket_settings() -> dict | None:
+    """Настройки obs-websocket из профиля OBS (Windows): включён ли сервер,
+    порт и пароль. None — OBS не установлен или ещё ни разу не запускался."""
+    import json
+    import os
+    base = os.environ.get("APPDATA")
+    if not base:
+        return None
+    p = Path(base) / "obs-studio" / "plugin_config" / "obs-websocket" / "config.json"
+    try:
+        d = json.loads(p.read_text("utf-8"))
+    except (OSError, ValueError):
+        return None
+    return {"enabled": bool(d.get("server_enabled")), "port": int(d.get("server_port") or 4455),
+            "auth": bool(d.get("auth_required")), "password": str(d.get("server_password") or "")}
+
+
+def probe(host: str, port: int, password: str) -> dict:
+    """Пробное подключение: версия OBS, сцены и источники."""
+    import obsws_python as obsws
+    cl = obsws.ReqClient(host=host, port=port, password=password, timeout=3)
+    try:
+        v = cl.get_version()
+        scenes = [s["sceneName"] for s in reversed(cl.get_scene_list().scenes)]
+        inputs = [i["inputName"] for i in cl.get_input_list().inputs]
+        return {"version": f"OBS {v.obs_version}", "scenes": scenes, "inputs": inputs}
+    finally:
+        try:
+            cl.disconnect()
+        except Exception:
+            pass

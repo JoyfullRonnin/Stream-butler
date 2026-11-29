@@ -123,6 +123,10 @@ class App:
             self.loop.call_soon_threadsafe(self.queue.put_nowait, trig)
 
     def _on_voice(self, kind: str, text: str) -> None:
+        self.bus.publish("voice", kind=kind, text=text)
+        if getattr(self.bus, "dry_run_until", 0) > time.time():  # мастер: только показать
+            print(f"[мастер] услышал команду «{text}» -> {kind}")
+            return
         print(f"[voice] команда «{text}» -> {kind}")
         if kind.startswith("scene:"):
             if self.loop:

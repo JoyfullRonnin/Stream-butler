@@ -110,3 +110,25 @@ class OriginTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SetupNeededTest(unittest.TestCase):
+    def test_flag(self):
+        from clipper.config import save_config, setup_needed
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "config.toml"
+            self.assertTrue(setup_needed(p))                 # конфига ещё нет
+            save_config(p, {"voice": {"gain_db": 3}})        # первый шаг мастера
+            self.assertTrue(setup_needed(p))                 # бросили мастер: покажем снова
+            save_config(p, {"ui": {"setup_done": True}})
+            self.assertFalse(setup_needed(p))
+            p.write_text("[obs]\nport = 4455\n", "utf-8")    # старый конфиг без ключа
+            self.assertFalse(setup_needed(p))
+
+
+class ObsErrorTextTest(unittest.TestCase):
+    def test_messages(self):
+        from clipper.ui.server import obs_error_text
+        self.assertIn("не запущен", obs_error_text(ConnectionRefusedError(10061, "x")))
+        self.assertIn("пароль", obs_error_text(Exception("authentication failed")))
+        self.assertIn("вовремя", obs_error_text(TimeoutError("timed out")))

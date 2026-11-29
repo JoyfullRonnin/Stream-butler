@@ -144,7 +144,9 @@ DEFAULTS: dict = {
     # lang: язык панели (ru / en, пусто = как в Windows); check_updates: искать
     # новую версию на GitHub при запуске
     "ui": {"host": "127.0.0.1", "port": 8765, "open_browser": False, "window": True,
-           "lang": "", "check_updates": True},
+           "lang": "", "check_updates": True,
+           # мастер первой настройки пройден (в старых конфигах ключа нет — значит пройден)
+           "setup_done": False},
 }
 DEFAULTS["chat"].update({
     # клип от зрителей: столько разных людей должны написать !clip за N секунд
@@ -251,6 +253,8 @@ def save_config(path: str | Path, changes: dict) -> None:
     else:
         text = ""
     doc = tomlkit.parse(text)
+    if not p.exists():  # новый конфиг: мастер ещё не пройден, пока он сам не скажет
+        changes = {**changes, "ui": {"setup_done": False, **changes.get("ui", {})}}
     _apply(doc, changes, DEFAULTS)
     tomllib.loads(tomlkit.dumps(doc))  # проверка: файл останется читаемым
     p.write_text(tomlkit.dumps(doc), "utf-8")
@@ -287,3 +291,16 @@ def import_config(path: str | Path, text: str) -> None:
             doc["obs"]["password"] = pwd
         p.with_name(p.name + ".bak").write_text(p.read_text("utf-8"), "utf-8")
     p.write_text(tomlkit.dumps(doc), "utf-8")
+
+
+def setup_needed(path: str | Path) -> bool:
+    """Показывать ли мастер: нового config.toml ещё нет или в нём явно
+    setup_done = false. Старые конфиги без этого ключа считаем настроенными."""
+    p = Path(path)
+    if not p.exists():
+        return True
+    try:
+        raw = tomllib.loads(p.read_text("utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return False
+    return raw.get("ui", {}).get("setup_done") is False

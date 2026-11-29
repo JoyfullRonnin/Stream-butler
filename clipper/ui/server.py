@@ -43,6 +43,18 @@ def clean_changes(changes: dict) -> dict:
     return changes
 
 
+def obs_error_text(e: Exception) -> str:
+    """Понятная причина, почему не удалось подключиться к OBS."""
+    msg = str(e)
+    if isinstance(e, ConnectionRefusedError) or "10061" in msg or "refused" in msg.lower():
+        return "OBS не запущен или в нём выключен WebSocket-сервер (Инструменты → Настройки WebSocket-сервера)."
+    if "auth" in msg.lower() or "4009" in msg or "password" in msg.lower():
+        return "OBS отказал: неверный пароль WebSocket."
+    if isinstance(e, TimeoutError) or "timed out" in msg.lower():
+        return "OBS не ответил вовремя: проверьте адрес и порт."
+    return msg[:300] or type(e).__name__
+
+
 def same_origin(request) -> bool:
     """POST только со страниц самой панели. Иначе любой сайт в браузере мог бы
     отправить запрос на 127.0.0.1 и поменять настройки. Браузер всегда
@@ -258,6 +270,55 @@ def make_app(ctl: Controller) -> web.Application:
             return web.json_response({"ok": False, "error": str(e)}, status=400)
         print("[ui] настройки загружены из файла, перезапускаю")
         ctl.restart()
+        return web.json_response({"ok": True})
+
+    # --- мастер первой настройки ---------------------------------------------
+    @routes.get("/api/wizard")
+    async def wizard_state(request):
+        from ..config import setup_needed
+        from ..obs import websocket_settings
+        ws = websocket_settings()
+        return web.json_response({
+            "needed": setup_needed(ctl.config_path),
+            "obs": None if ws is None else {k: ws[k] for k in ("enabled", "port", "auth")}
+                   | {"has_password": bool(ws["password"])},
+        })
+
+    @routes.post("/api/wizard/obs")
+    async def wizard_obs(request):
+        """Проверить подключение к OBS; save=true — сразу записать в настройки.
+        use_detected: пароль берётся из настроек OBS на сервере, в браузер не уходит."""
+        from ..obs import probe, websocket_settings
+        d = await request.json()
+        host = str(d.get("host") or "localhost")
+        port = int(d.get("port") or 4455)
+        password = str(d.get("password") or "")
+        if d.get("use_detected"):
+            ws = websocket_settings() or {}
+            password = ws.get("password", "")
+            port = int(d.get("port") or ws.get("port") or 4455)
+        elif not password and not d.get("no_password"):
+            password = ctl.cfg["obs"].get("password", "")
+        try:
+            info = await asyncio.to_thread(probe, host, port, password)
+        except Exception as e:
+            return web.json_response({"ok": False, "error": obs_error_text(e)}, status=400)
+        if d.get("save"):
+            ctl.save({"obs": {"host": host, "port": port, "password": password}})
+        return web.json_response({"ok": True, **info})
+
+    @routes.post("/api/wizard/dry")
+    async def wizard_dry(request):
+        """Режим проверки голоса: команды видны в панели, но не выполняются."""
+        import time
+        on = bool((await request.json()).get("on"))
+        ctl.bus.dry_run_until = time.time() + 300 if on else 0.0
+        return web.json_response({"ok": True})
+
+    @routes.post("/api/wizard/done")
+    async def wizard_done(request):
+        ctl.bus.dry_run_until = 0.0
+        ctl.save({"ui": {"setup_done": True}})
         return web.json_response({"ok": True})
 
     @routes.get("/api/meta")

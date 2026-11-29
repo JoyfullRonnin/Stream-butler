@@ -389,8 +389,8 @@ class MicListener:
         SetLogLevel(-1)
         if not Path(model_path).exists():
             raise FileNotFoundError(
-                f"Модель Vosk не найдена: {model_path}. Запусти setup.bat "
-                f"или скачай vosk-model-small-ru-0.22 в папку models/")
+                f"Модель распознавания речи не найдена: {model_path}. Скачайте её в панели: "
+                f"вкладка «Приложение» → «Язык речи» (или пройдите мастер настройки)")
         print("[voice] загружаю модель распознавания…")
         model = Model(model_path)
         if grammar:

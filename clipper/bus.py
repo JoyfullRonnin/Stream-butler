@@ -22,6 +22,9 @@ class Bus:
         self._subs: set[asyncio.Queue] = set()
         self.history: deque[dict] = deque(maxlen=history)
         self.status: dict = {}
+        # мастер: до этого времени голосовые команды только показываются,
+        # а не выполняются (с запасом: если страницу закрыли, режим сам выключится)
+        self.dry_run_until = 0.0
 
     def attach(self, loop: asyncio.AbstractEventLoop) -> None:
         self.loop = loop

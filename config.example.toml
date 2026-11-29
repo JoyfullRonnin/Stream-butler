@@ -11,7 +11,7 @@ rename_replays = true        # добавлять к имени файла [voic
 record_chapters = true       # главы в записи (OBS 30.2+, формат Hybrid MP4)
 
 [twitch]
-client_id = ""               # см. README: dev.twitch.tv -> Register Your Application
+# client_id = ""             # свой Client ID; без этой строки используется встроенный
 channel = ""                 # пусто = твой канал после входа
 create_markers = true        # маркер на VOD Twitch (только во время эфира)
 # Куда сохранять клипы: "twitch" (клип на канале), "obs" (файл буфера повтора на ПК), "both"

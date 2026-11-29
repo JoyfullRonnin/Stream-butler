@@ -163,6 +163,28 @@ main{max-width:min(100%, 72rem);margin:0 auto;padding:var(--gap) var(--gap) 6rem
   .savebar{left:var(--side)}
   .toast{left:calc(50% + var(--side)/2)}
 }
+
+/* ---------- мастер первой настройки ---------- */
+body.wiz-on > header, body.wiz-on > main, body.wiz-on > .savebar{display:none !important}
+.wiz{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;display:flex;justify-content:center;padding:var(--gap)}
+.wiz-box{width:min(100%, 46rem);margin:auto 0;display:flex;flex-direction:column;gap:var(--gap);padding:1rem 0}
+.wiz-top{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
+.wiz-top .brand{margin-right:auto}
+.wiz-steps{display:flex;gap:.3rem;flex:1 1 100%}
+.wiz-steps i{flex:1;height:.3rem;border-radius:99px;background:var(--panel2)}
+.wiz-steps i.done{background:var(--accent2)} .wiz-steps i.cur{background:var(--accent)}
+.wiz-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(1rem, 3vw, 2rem);container-type:inline-size}
+.wiz-card h2{margin:0 0 .4rem;font-size:1.5rem;line-height:1.2}
+.wiz-card .lead{color:var(--muted);margin:0 0 1.1rem}
+.wiz-foot{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
+.wiz-foot .grow{flex:1}
+.ok-line{color:var(--ok);font-weight:600} .bad-line{color:var(--bad)}
+.heard{font-family:Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:.5rem;padding:.6rem .8rem;min-height:2.6rem;margin-top:.6rem}
+.big-say{font-size:1.6rem;font-weight:700;color:#fff;margin:.3rem 0}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,11rem),1fr));gap:.4rem}
+.check{display:flex;align-items:center;gap:.5rem;background:var(--panel2);border:1px solid var(--line);border-radius:.5rem;padding:.45rem .6rem;cursor:pointer}
+.check input{accent-color:var(--accent);width:1.05rem;height:1.05rem}
+.wiz ul{margin:.4rem 0 0;padding-left:1.2rem} .wiz li{margin:.2rem 0}
 </style>
 </head>
 <body>
@@ -383,6 +405,48 @@ const I18N = {en: {
 "Загрузка…":"Loading…","Вход в Twitch выполнен":"Signed in to Twitch",
 "Рейд от {name}: {n} зрителей!":"Raid from {name}: {n} viewers!",
 "Не удалось загрузить настройки":"Could not load settings",
+"Twitch":"Twitch",
+"Мастер настройки":"Setup wizard","Запустить мастер":"Run the wizard",
+"Пройти первую настройку заново: язык, OBS, микрофон, голос, сцены, Twitch и эффекты камеры.":"Go through the first-time setup again: language, OBS, microphone, voice, scenes, Twitch and camera effects.",
+"Шаг {n} из {m}":"Step {n} of {m}","Позже":"Later","Назад":"Back","Пропустить":"Skip","Далее":"Next",
+"Начать":"Start","Открыть пульт":"Open dashboard",
+"Добро пожаловать в Stream Butler":"Welcome to Stream Butler",
+"За пару минут настроим главное. Любой шаг можно пропустить и вернуться к нему позже на вкладках панели.":"Let's set up the essentials in a couple of minutes. You can skip any step and come back to it later on the panel tabs.",
+"язык распознавания речи":"speech recognition language","подключение к OBS":"OBS connection",
+"микрофон и голосовые команды":"microphone and voice commands","сцены для голоса":"voice scenes",
+"вход в Twitch":"Twitch sign-in","эффекты камеры за баллы канала":"camera effects for channel points",
+"На каком языке вы говорите?":"What language do you speak?",
+"Программа слушает голосовые команды на этом языке. Модель распознавания скачается один раз и работает без интернета.":"The app listens for voice commands in this language. The speech model downloads once and works offline.",
+"Подключим OBS":"Let's connect OBS",
+"Через WebSocket программа переключает сцены, сохраняет повторы и включает эффекты.":"Over WebSocket the app switches scenes, saves replays and turns on effects.",
+"Настройки OBS не найдены. Проверьте, что OBS установлен и хотя бы раз запускался.":"OBS settings not found. Make sure OBS is installed and has been started at least once.",
+"OBS найден, но WebSocket-сервер выключен. В OBS откройте «Инструменты → Настройки WebSocket-сервера» и включите его.":"OBS is installed, but its WebSocket server is off. In OBS open Tools → WebSocket Server Settings and enable it.",
+"Нашёл настройки OBS: сервер включён, порт {p}, пароль {pw}.":"Found OBS settings: server enabled, port {p}, password {pw}.",
+"задан":"set","не нужен":"not required",
+"Подключиться автоматически":"Connect automatically","Ввести вручную":"Enter manually","Проверить":"Test",
+"Подключаюсь…":"Connecting…","Подключено: {v}, сцен: {n}":"Connected: {v}, scenes: {n}",
+"Сначала подключитесь к OBS или нажмите «Пропустить».":"Connect to OBS first or press Skip.",
+"Выберите микрофон и скажите что-нибудь: полоска должна двигаться. На звук в OBS это не влияет.":"Pick a microphone and say something: the bar should move. This does not affect OBS audio.",
+"обычная речь: около −30…−20 dB":"normal speech: around −30…−20 dB","Переключаю микрофон…":"Switching microphone…",
+"Команда — это кодовое слово и действие. Кодовое слово защищает от случайных срабатываний посреди разговора.":"A command is a wake word plus an action. The wake word protects against accidental triggers mid-conversation.",
+"Слово для клипа":"Clip word","Применить слова":"Apply words","Нужно слово для клипа":"A clip word is required",
+"Применяю…":"Applying…","Теперь скажите:":"Now say:",
+"Это проверка: клип сейчас не создастся.":"This is a test: no clip will be created now.","Слушаю…":"Listening…",
+"Услышал: «{x}». Команда работает!":"Heard “{x}”. The command works!",
+"Услышал команду «{x}» ({k}). Попробуйте сказать фразу клипа.":"Heard the command “{x}” ({k}). Try saying the clip phrase.",
+"Сцены голосом":"Scenes by voice",
+"Впишите слово для сцен, которые хотите переключать голосом: «{ww}слово». Пустое поле — сцена без голосовой команды.":"Enter a word for the scenes you want to switch by voice: “{ww}word”. Leave it empty for no voice command.",
+"Список сцен пуст: OBS не подключён. Сцены можно настроить позже на вкладке «Сцены».":"The scene list is empty because OBS is not connected. You can set scenes later on the Scenes tab.",
+"Вход нужен для клипов, маркеров, сообщений в чат и наград за баллы. Регистрировать своё приложение не нужно.":"Sign-in is needed for clips, markers, chat messages and channel point rewards. You do not need to register your own app.",
+"Эффекты камеры за баллы":"Camera effects for points",
+"Зрители покупают эффект за баллы канала, и он на несколько секунд меняет вашу камеру в эфире.":"Viewers buy an effect with channel points, and it changes your camera on stream for a few seconds.",
+"Источник камеры":"Camera source","Цена в баллах":"Cost in points",
+"Сразу создать награды на Twitch":"Create the rewards on Twitch now",
+"Без входа в Twitch награды можно создать позже на вкладке «Награды».":"Without Twitch sign-in you can create the rewards later on the Rewards tab.",
+"Готово!":"All set!",
+"Stream Butler настроен. Всё можно поменять на вкладках панели, а мастер запустить заново на вкладке «Приложение».":"Stream Butler is set up. You can change anything on the panel tabs and run the wizard again from the App tab.",
+"Скажите «{x}» — и клип уйдёт на Twitch, а ссылка в чат.":"Say “{x}” and the clip goes to Twitch with the link posted in chat.",
+"Окно можно закрепить в OBS: «Вид → Доки → Пользовательские док-панели браузера», адрес {u}.":"You can dock the panel in OBS: Docks → Custom Browser Docks, address {u}.",
 }};
 
 "use strict";
@@ -762,7 +826,9 @@ function settingsTab(tab){
   if (tab === "twitch") h += twitchCard();
   if (tab === "app") h += langCard() + dataCard();
   h += groups.map(g => `<div class="card">${g.title ? `<h3>${esc(t(g.title))}</h3>` : ""}${g.fields.map(fieldHtml).join("")}</div>`).join("");
-  if (tab === "app") h += updateCard() + transferCard();
+  if (tab === "app") h += updateCard() + transferCard() + `<div class="card"><h3>${t("Мастер настройки")}</h3>
+    <div class="hint">${t("Пройти первую настройку заново: язык, OBS, микрофон, голос, сцены, Twitch и эффекты камеры.")}</div>
+    <div class="btns" style="margin-top:.7rem"><button class="btn small" id="wz_open">${t("Запустить мастер")}</button></div></div>`;
   h += `</div>`;
   $("#main").innerHTML = h;
   bindFields(schema); bindAuth(); renderVocab();
@@ -878,6 +944,7 @@ async function bindAppTab(){
     catch(err){ toast(t("Не получилось: ") + err.message); }
   };
   bindDataCard();
+  $("#wz_open").onclick = () => openWizard();
   updateLangControls();
   try {
     if (!S.catalog) { S.catalog = await api("/api/models"); if (S.tab === "app") render(); }
@@ -907,8 +974,295 @@ function onModelEvent(m){
   if (m.error) toast(t("Модель не скачалась: {e}", {e: m.error}));
   const bar = $("#lang_prog");
   if (bar) { bar.style.display = m.done || m.error ? "none" : ""; bar.firstElementChild.style.width = Math.round((m.progress || 0) * 100) + "%"; }
+  if (W.on) { const st = $("#wz_mstate");
+    if (st) st.textContent = m.error ? t("Ошибка: {e}", {e: m.error}) : m.done ? "" : t("Скачиваю {name}: {p}%", {name: m.name, p: Math.round((m.progress || 0) * 100)}); }
   if (S.tab === "app" && (m.done || m.error)) render(); else updateLangControls();
 }
+
+
+// ---------- мастер первой настройки ----------
+// Каждый шаг сохраняет свою часть настроек сразу (программа перезапускается
+// за пару секунд), поэтому мастер можно бросить на любом шаге.
+const W = {on:false, step:0, info:null, obs:null, heard:null, busy:false, msg:"", camSel:null};
+const WSTEPS = ["hello","speech","obs","mic","voice","scenes","twitch","camera","done"];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function saveNow(changes){
+  await api("/api/config", changes);
+  await sleep(1200);
+  for (let i = 0; i < 30 && !S.status.app?.running; i++) await sleep(250);  // ждём перезапуск
+  await loadConfig(); resolveLang();
+}
+async function openWizard(){
+  W.on = true; W.step = 0; W.msg = ""; W.heard = null;
+  try { W.info = await api("/api/wizard"); } catch(e){ W.info = {}; }
+  document.body.classList.add("wiz-on");
+  loadMeta(); wizRender();
+}
+async function closeWizard(done){
+  try { await api("/api/wizard/dry", {on:false}); } catch(e){}
+  if (done) { try { await api("/api/wizard/done", {}); } catch(e){} await sleep(1000); await loadConfig(); }
+  W.on = false; document.body.classList.remove("wiz-on");
+  S.tab = "dash"; render();
+}
+async function wizGo(delta){
+  const leaving = WSTEPS[W.step];
+  if (leaving === "voice") { try { await api("/api/wizard/dry", {on:false}); } catch(e){} }
+  W.step = Math.max(0, Math.min(WSTEPS.length - 1, W.step + delta));
+  W.msg = ""; W.heard = null;
+  const now = WSTEPS[W.step];
+  if (now === "voice") { try { await api("/api/wizard/dry", {on:true}); } catch(e){} }
+  if (now === "speech" && !S.catalog) { try { S.catalog = await api("/api/models"); } catch(e){} }
+  wizRender();
+  // списки сцен и источников подгружаются следом: без OBS запрос ждёт таймаута
+  if (["scenes","camera","mic"].includes(now)) loadMeta().then(() => {
+    if (W.on && WSTEPS[W.step] === now && !W.busy && !document.activeElement?.matches("input,select")) wizRender(); });
+}
+
+function wizRender(){
+  if (!W.on) return;
+  let el = $("#wizard");
+  if (!el) { el = document.createElement("div"); el.id = "wizard"; el.className = "wiz"; document.body.appendChild(el); }
+  const name = WSTEPS[W.step], body = WIZ[name]();
+  const last = name === "done", first = name === "hello";
+  el.innerHTML = `<div class="wiz-box">
+    <div class="wiz-top"><div class="brand">Stream <span>Butler</span></div>
+      <span class="hint">${t("Шаг {n} из {m}", {n: W.step + 1, m: WSTEPS.length})}</span>
+      <button class="btn small" id="wz_close">${t("Позже")}</button>
+      <div class="wiz-steps">${WSTEPS.map((_, i) => `<i class="${i < W.step ? "done" : i === W.step ? "cur" : ""}"></i>`).join("")}</div></div>
+    <div class="wiz-card">${body}${W.msg ? `<div class="hint" style="margin-top:.8rem">${W.msg}</div>` : ""}</div>
+    <div class="wiz-foot">
+      ${first ? "" : `<button class="btn" id="wz_back">${t("Назад")}</button>`}
+      <span class="grow"></span>
+      ${first || last ? "" : `<button class="btn" id="wz_skip">${t("Пропустить")}</button>`}
+      <button class="btn primary" id="wz_next" ${W.busy ? "disabled" : ""}>${last ? t("Открыть пульт") : first ? t("Начать") : t("Далее")}</button>
+    </div></div>`;
+  $("#wz_close").onclick = () => closeWizard(false);
+  $("#wz_back") && ($("#wz_back").onclick = () => wizGo(-1));
+  $("#wz_skip") && ($("#wz_skip").onclick = () => wizGo(1));
+  $("#wz_next").onclick = async () => {
+    if (last) return closeWizard(true);
+    const fn = WIZ_NEXT[name];
+    W.busy = true; wizRender();
+    let ok = true;
+    try { if (fn) ok = (await fn()) !== false; }
+    catch(e){ ok = false; W.msg = `<span class="bad-line">${esc(t("Не получилось: ") + e.message)}</span>`; }
+    W.busy = false;
+    if (ok) wizGo(1); else wizRender();
+  };
+  (WIZ_BIND[name] || (() => {}))();
+  wizLevel();
+}
+function wizLevel(){
+  const m = $("#wz_meter"); if (!m) return;
+  const L = S.level, pct = db => Math.max(0, Math.min(100, (db + 60) / 60 * 100));
+  m.firstElementChild.style.width = L ? pct(L.db) + "%" : "0";
+  const lv = $("#wz_lv"); if (lv) lv.textContent = L ? `${L.db.toFixed(1)} dB` : "—";
+}
+function wizVoice(m){
+  if (!W.on || WSTEPS[W.step] !== "voice") return;
+  W.heard = m; const el = $("#wz_heard"); if (!el) return;
+  const ok = m.kind === "clip";
+  el.innerHTML = ok ? `<span class="ok-line">✓ ${esc(t("Услышал: «{x}». Команда работает!", {x: m.text}))}</span>`
+    : esc(t("Услышал команду «{x}» ({k}). Попробуйте сказать фразу клипа.", {x: m.text, k: m.kind}));
+}
+
+// разметка шагов
+const WIZ = {
+  hello: () => `<h2>${t("Добро пожаловать в Stream Butler")}</h2>
+    <p class="lead">${t("За пару минут настроим главное. Любой шаг можно пропустить и вернуться к нему позже на вкладках панели.")}</p>
+    <div class="field"><label for="wz_lang">${t("Язык интерфейса")}</label><div><select id="wz_lang">${LANGS.map(([k, n]) =>
+      `<option value="${k}" ${k === (S.cfg.ui.lang || "") ? "selected" : ""}>${esc(t(n))}</option>`).join("")}</select></div></div>
+    <ul><li>${t("язык распознавания речи")}</li><li>${t("подключение к OBS")}</li><li>${t("микрофон и голосовые команды")}</li>
+      <li>${t("сцены для голоса")}</li><li>${t("вход в Twitch")}</li><li>${t("эффекты камеры за баллы канала")}</li></ul>`,
+
+  speech: () => {
+    const models = S.catalog?.models || [], cur = currentModel(), job = S.model;
+    const def = models.some(m => m.name === cur) ? cur : (models.find(m => m.lang.startsWith(S.lang))?.name || cur);
+    const busy = job && !job.done && !job.error;
+    return `<h2>${t("На каком языке вы говорите?")}</h2>
+      <p class="lead">${t("Программа слушает голосовые команды на этом языке. Модель распознавания скачается один раз и работает без интернета.")}</p>
+      <select id="wz_model" class="inp" ${models.length ? "" : "disabled"}>${models.length ? models.map(m =>
+        `<option value="${esc(m.name)}" ${m.name === def ? "selected" : ""}>${esc(modelLabel(m))}${(S.catalog.installed || []).includes(m.name) ? " ✓" : ""}</option>`).join("")
+        : `<option>${t("Загружаю список моделей…")}</option>`}</select>
+      <div class="progress" id="lang_prog" style="margin-top:.8rem;${busy ? "" : "display:none"}"><i style="width:${Math.round((job?.progress || 0) * 100)}%"></i></div>
+      <div class="hint" id="wz_mstate" style="margin-top:.5rem">${busy ? t("Скачиваю {name}: {p}%", {name: job.name, p: Math.round((job.progress || 0) * 100)}) : ""}</div>`;
+  },
+
+  obs: () => {
+    const d = W.info?.obs, o = W.obs;
+    let found = t("Настройки OBS не найдены. Проверьте, что OBS установлен и хотя бы раз запускался.");
+    if (d && !d.enabled) found = t("OBS найден, но WebSocket-сервер выключен. В OBS откройте «Инструменты → Настройки WebSocket-сервера» и включите его.");
+    else if (d) found = t("Нашёл настройки OBS: сервер включён, порт {p}, пароль {pw}.", {p: d.port, pw: d.has_password ? t("задан") : t("не нужен")});
+    return `<h2>${t("Подключим OBS")}</h2>
+      <p class="lead">${t("Через WebSocket программа переключает сцены, сохраняет повторы и включает эффекты.")}</p>
+      <div class="hint">${found}</div>
+      ${d && d.enabled ? `<div class="btns" style="margin-top:.8rem"><button class="btn primary" id="wz_obs_auto">${t("Подключиться автоматически")}</button></div>` : ""}
+      <details style="margin-top:1rem" ${d && d.enabled ? "" : "open"}><summary class="hint">${t("Ввести вручную")}</summary>
+        <div class="field"><label for="wz_oh">${t("Адрес")}</label><div><input type="text" id="wz_oh" value="${esc(S.cfg.obs.host)}"></div></div>
+        <div class="field"><label for="wz_op">${t("Порт")}</label><div><input type="number" id="wz_op" value="${esc(S.cfg.obs.port)}"></div></div>
+        <div class="field"><label for="wz_opw">${t("Пароль WebSocket")}</label><div><input type="password" id="wz_opw" autocomplete="off"></div></div>
+        <div class="btns"><button class="btn" id="wz_obs_manual">${t("Проверить")}</button></div></details>
+      <div id="wz_obs_res" style="margin-top:.8rem">${o ? (o.ok ? `<span class="ok-line">✓ ${esc(t("Подключено: {v}, сцен: {n}", {v: o.version, n: o.scenes.length}))}</span>` : `<span class="bad-line">${esc(o.error)}</span>`) : ""}</div>`;
+  },
+
+  mic: () => {
+    const devs = S.meta.devices || [], v = S.cfg.voice.device;
+    return `<h2>${t("Микрофон")}</h2>
+      <p class="lead">${t("Выберите микрофон и скажите что-нибудь: полоска должна двигаться. На звук в OBS это не влияет.")}</p>
+      <select id="wz_dev" class="inp"><option value="">${t("По умолчанию (Windows)")}</option>${devs.map(d =>
+        `<option value="${esc(d.name)}" ${d.name === v ? "selected" : ""}>${esc(d.name)}${d.default ? esc(t(" — по умолчанию")) : ""}</option>`).join("")}</select>
+      <div class="meter" id="wz_meter" style="margin-top:1rem"><div class="fill"></div></div>
+      <div class="meta-row"><span id="wz_lv">—</span><span>${t("обычная речь: около −30…−20 dB")}</span></div>
+      <div class="field" style="margin-top:.6rem"><label for="wz_gain">${t("Усиление, dB")}</label>
+        <div class="range"><input type="range" id="wz_gain" min="-10" max="40" step="1" value="${S.cfg.voice.gain_db}"><output>${S.cfg.voice.gain_db}</output></div></div>`;
+  },
+
+  voice: () => {
+    const v = S.cfg.voice, say = `${v.wake_word ? v.wake_word + " " : ""}${v.clip_words[0] || ""}`;
+    return `<h2>${t("Голосовые команды")}</h2>
+      <p class="lead">${t("Команда — это кодовое слово и действие. Кодовое слово защищает от случайных срабатываний посреди разговора.")}</p>
+      <div class="field"><label for="wz_wake">${t("Слово-активатор")}</label><div><input type="text" id="wz_wake" value="${esc(v.wake_word)}"></div></div>
+      <div class="field"><label for="wz_clipw">${t("Слово для клипа")}</label><div><input type="text" id="wz_clipw" value="${esc(v.clip_words[0] || "")}"></div></div>
+      <div class="btns"><button class="btn small" id="wz_voice_apply">${t("Применить слова")}</button></div>
+      <div id="vocab"></div>
+      <div style="margin-top:1rem">${t("Теперь скажите:")}</div><div class="big-say">«${esc(say)}»</div>
+      <div class="hint">${t("Это проверка: клип сейчас не создастся.")}</div>
+      <div class="heard" id="wz_heard">${t("Слушаю…")}</div>`;
+  },
+
+  scenes: () => {
+    const scenes = S.meta.scenes || [], map = S.cfg.scenes || {};
+    const back = Object.fromEntries(Object.entries(map).map(([w, s]) => [s.toLowerCase(), w]));
+    const ww = S.cfg.voice.wake_word ? S.cfg.voice.wake_word + " " : "";
+    return `<h2>${t("Сцены голосом")}</h2>
+      <p class="lead">${t("Впишите слово для сцен, которые хотите переключать голосом: «{ww}слово». Пустое поле — сцена без голосовой команды.", {ww: esc(ww)})}</p>
+      ${scenes.length ? `<table class="tbl"><thead><tr><th>${t("Сцена OBS")}</th><th>${t("Слово")}</th></tr></thead><tbody>` +
+        scenes.map((s, i) => `<tr><td>${esc(s)}</td><td><input data-scene="${esc(s)}" value="${esc(back[s.toLowerCase()] || "")}" placeholder="${t("слово")}"></td></tr>`).join("") + `</tbody></table>`
+        : `<div class="warn">${t("Список сцен пуст: OBS не подключён. Сцены можно настроить позже на вкладке «Сцены».")}</div>`}
+      <div id="vocab"></div>`;
+  },
+
+  twitch: () => {
+    const tw = S.status.twitch || {};
+    return `<h2>${t("Twitch")}</h2>
+      <p class="lead">${t("Вход нужен для клипов, маркеров, сообщений в чат и наград за баллы. Регистрировать своё приложение не нужно.")}</p>
+      ${tw.ok ? `<div class="ok-line">✓ ${esc(t("Вход выполнен: {login}", {login: tw.login}))}</div>` : authCard()}`;
+  },
+
+  camera: () => {
+    const inputs = S.meta.inputs || [], cur = (S.cfg.camera.sources || [])[0] || "";
+    const sel = W.camSel || new Set(CAM_FX.map(f => f[0]));
+    W.camSel = sel;
+    const tw = (S.status.twitch || {}).ok;
+    return `<h2>${t("Эффекты камеры за баллы")}</h2>
+      <p class="lead">${t("Зрители покупают эффект за баллы канала, и он на несколько секунд меняет вашу камеру в эфире.")}</p>
+      <div class="field"><label for="wz_cam">${t("Источник камеры")}</label><div>
+        <input type="text" id="wz_cam" list="wz_inputs" value="${esc(cur)}" placeholder="${t("имя источника OBS")}">
+        <datalist id="wz_inputs">${inputs.map(s => `<option value="${esc(s)}">`).join("")}</datalist></div></div>
+      <div class="checks" style="margin:.6rem 0">${CAM_FX.map(([k, n]) =>
+        `<label class="check"><input type="checkbox" data-fx="${k}" ${sel.has(k) ? "checked" : ""}>${esc(t(n))}</label>`).join("")}</div>
+      <div class="field"><label for="wz_cost">${t("Цена в баллах")}</label><div><input type="number" id="wz_cost" min="1" value="50"></div></div>
+      <label class="check" style="margin-top:.4rem"><input type="checkbox" id="wz_sync" ${tw ? "checked" : "disabled"}>${t("Сразу создать награды на Twitch")}</label>
+      ${tw ? "" : `<div class="hint" style="margin-top:.4rem">${t("Без входа в Twitch награды можно создать позже на вкладке «Награды».")}</div>`}`;
+  },
+
+  done: () => `<h2>${t("Готово!")}</h2>
+    <p class="lead">${t("Stream Butler настроен. Всё можно поменять на вкладках панели, а мастер запустить заново на вкладке «Приложение».")}</p>
+    <ul><li>${t("Скажите «{x}» — и клип уйдёт на Twitch, а ссылка в чат.", {x: esc((S.cfg.voice.wake_word ? S.cfg.voice.wake_word + " " : "") + (S.cfg.voice.clip_words[0] || ""))})}</li>
+      <li>${t("Окно можно закрепить в OBS: «Вид → Доки → Пользовательские док-панели браузера», адрес {u}.", {u: `<code>${esc(location.origin)}</code>`})}</li></ul>`,
+};
+
+// обработчики на шагах
+const WIZ_BIND = {
+  hello: () => { $("#wz_lang").onchange = async e => {
+    S.cfg.ui.lang = e.target.value; resolveLang(); wizRender();
+    try { await api("/api/config", {ui:{lang:e.target.value}}); S.orig.ui.lang = e.target.value; } catch(err){} }; },
+  speech: async () => {
+    if (!S.catalog) { try { S.catalog = await api("/api/models"); wizRender(); } catch(e){} }
+  },
+  obs: () => {
+    const show = async body => {
+      $("#wz_obs_res").innerHTML = `<span class="hint">${t("Подключаюсь…")}</span>`;
+      try { W.obs = {ok:true, ...(await api("/api/wizard/obs", {...body, save:true}))}; await sleep(1500); await loadConfig(); }
+      catch(e){ W.obs = {ok:false, error:e.message}; }
+      wizRender();
+    };
+    $("#wz_obs_auto") && ($("#wz_obs_auto").onclick = () => show({use_detected:true, host:"localhost"}));
+    $("#wz_obs_manual").onclick = () => show({host:$("#wz_oh").value, port:+$("#wz_op").value, password:$("#wz_opw").value,
+      no_password: !$("#wz_opw").value});
+  },
+  mic: () => {
+    $("#wz_dev").onchange = async e => { W.msg = t("Переключаю микрофон…"); wizRender();
+      await saveNow({voice:{device:e.target.value}}); W.msg = ""; wizRender(); };
+    const g = $("#wz_gain");
+    g.oninput = () => g.nextElementSibling.textContent = g.value;
+    g.onchange = () => saveNow({voice:{gain_db:+g.value}});
+  },
+  voice: () => {
+    checkVocab();
+    $("#wz_voice_apply").onclick = async () => {
+      const wake = $("#wz_wake").value.trim().toLowerCase(), clip = $("#wz_clipw").value.trim().toLowerCase();
+      if (!clip) return toast(t("Нужно слово для клипа"));
+      const grammar = [...new Set([clip, ...(S.cfg.voice.grammar || [])])];
+      W.msg = t("Применяю…"); wizRender();
+      await saveNow({voice:{wake_word:wake, clip_words:[clip, ...S.cfg.voice.clip_words.filter(w => w !== clip)], grammar}});
+      await api("/api/wizard/dry", {on:true});
+      W.msg = ""; wizRender(); checkVocab();
+    };
+    if (W.heard) wizVoice(W.heard);
+  },
+  scenes: () => {
+    const upd = () => { const out = {};
+      $("#wizard").querySelectorAll("[data-scene]").forEach(i => { const w = i.value.trim().toLowerCase(); if (w) out[w] = i.dataset.scene; });
+      W.sceneMap = out; S.vocab = []; clearTimeout(upd.h);
+      upd.h = setTimeout(async () => { try { S.vocab = (await api("/api/vocab", {words:Object.keys(out)})).missing; renderVocab(); } catch(e){} }, 600); };
+    $("#wizard").querySelectorAll("[data-scene]").forEach(i => i.oninput = upd);
+    upd();
+  },
+  twitch: () => bindAuth(),
+  camera: () => {
+    $("#wizard").querySelectorAll("[data-fx]").forEach(c => c.onchange = () => {
+      c.checked ? W.camSel.add(c.dataset.fx) : W.camSel.delete(c.dataset.fx); });
+  },
+};
+
+// что делает «Далее» на шаге (false — остаться на шаге)
+const WIZ_NEXT = {
+  speech: async () => {
+    const name = $("#wz_model")?.value, m = (S.catalog?.models || []).find(x => x.name === name);
+    if (!m || (name === currentModel() && (S.catalog.installed || []).includes(name))) return true;
+    const preset = PRESET_LANGS.includes(m.lang.split("-")[0]);
+    if ((S.catalog.installed || []).includes(name)) { await api("/api/models/use", {name, lang:m.lang, preset}); }
+    else {
+      await api("/api/models/download", {name, use:true}); S.model = {name, progress:0};
+      for (let i = 0; i < 1200 && !(S.model?.done || S.model?.error); i++) await sleep(250);
+      if (S.model?.error) throw new Error(S.model.error);
+    }
+    await sleep(1500); for (let i = 0; i < 30 && !S.status.app?.running; i++) await sleep(250);
+    await loadConfig(); S.catalog = null; return true;
+  },
+  obs: async () => {
+    if (W.obs?.ok) return true;
+    W.msg = t("Сначала подключитесь к OBS или нажмите «Пропустить»."); return false;
+  },
+  scenes: async () => { if (W.sceneMap) await saveNow({scenes: W.sceneMap}); return true; },
+  camera: async () => {
+    const src = $("#wz_cam").value.trim(), cost = Math.max(1, +$("#wz_cost").value || 50), sync = $("#wz_sync").checked;
+    const have = new Set((S.cfg.rewards || []).map(r => r.action));
+    const rewards = [...(S.cfg.rewards || [])];
+    for (const [k, n, sec, , cd] of CAM_FX)
+      if (W.camSel.has(k) && !have.has("cam_" + k)) rewards.push({title:t(n), action:"cam_" + k, target:"", seconds:sec, cost, cooldown:cd});
+    const changes = {rewards};
+    if (src) changes.camera = {sources:[src, ...(S.cfg.camera.sources || []).filter(s => s !== src)]};
+    await saveNow(changes);
+    if (sync) {
+      const r = await api("/api/twitch/rewards/sync", {});
+      toast(t("Создано: {c}, уже были: {s}", {c: r.created.length, s: r.skipped.length}) + (r.failed.length ? t(", ошибки: ") + r.failed.join("; ") : ""));
+    }
+    return true;
+  },
+};
 
 // ---------- сцены ----------
 function scenesTab(){
@@ -1072,13 +1426,17 @@ function connect(){
       render();
     } else if (m.type === "status") {
       const prev = JSON.stringify(S.status); S.status = m.status; pills();
+      if (W.on && ["twitch","camera"].includes(WSTEPS[W.step]) && !W.busy && JSON.stringify(JSON.parse(prev).twitch) !== JSON.stringify(m.status.twitch)
+          && !document.activeElement?.matches("input,select")) wizRender();
       if (S.tab === "dash" && prev !== JSON.stringify(m.status) && !document.activeElement?.matches("input,select")) {
         const keepScroll = $("#log")?.scrollTop; dash(); if (keepScroll != null && $("#log")) $("#log").scrollTop = keepScroll;
       }
     } else if (m.type === "log") {
       S.log.push(m); if (S.log.length > 300) S.log.shift(); renderLog();
     } else if (m.type === "level") {
-      S.level = m; renderLevel();
+      S.level = m; renderLevel(); if (W.on) wizLevel();
+    } else if (m.type === "voice") {
+      wizVoice(m);
     } else if (m.type === "clip") {
       S.clips.push(m); renderClips();
     } else if (m.type === "model") {
@@ -1086,6 +1444,7 @@ function connect(){
     } else if (m.type === "auth") {
       S.auth = m.done ? null : m; if (m.done) toast(t("Вход в Twitch выполнен"));
       if (S.tab === "dash" || S.tab === "twitch") render();
+      if (W.on && WSTEPS[W.step] === "twitch") wizRender();
     } else if (m.type === "raid") {
       toast(t("Рейд от {name}: {n} зрителей!", {name: m.name, n: m.viewers}));
     }
@@ -1096,7 +1455,9 @@ function connect(){
   try { S.tab = localStorage.getItem("tab") || "dash"; } catch(e){}
   if (!TABS.some(x => x[0] === S.tab)) S.tab = "dash";
   resolveLang(); render(); connect();
-  try { await loadConfig(); resolveLang(); render(); loadMeta(); checkVocab(); }
+  try { await loadConfig(); resolveLang(); render(); loadMeta(); checkVocab();
+    const w = await api("/api/wizard").catch(() => ({}));
+    if (w.needed) openWizard(); }
   catch(e){ $("#main").innerHTML = `<div class="banner"><b>${t("Не удалось загрузить настройки")}</b>${esc(e.message)}</div>`; }
 })();
 </script>
