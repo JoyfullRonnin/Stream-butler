@@ -262,12 +262,13 @@ def verify_phrase(free_text: str, wake_word: str, cmd: str, min_ratio: float = 0
                for i in cmd_at for j in range(max(0, i - 2), i))
 
 
-_VOCAB_CHECK = r"""
-import json, sys
-from vosk import KaldiRecognizer, Model, SetLogLevel
-SetLogLevel(0)
-KaldiRecognizer(Model(sys.argv[1]), 16000, sys.stdin.buffer.read().decode("utf-8"))
-"""
+def vocab_check(model_path: str) -> None:
+    """Выполняется в отдельном процессе: Vosk пишет в stderr, каких слов
+    из грамматики (JSON на stdin) нет в словаре модели."""
+    import sys
+    from vosk import KaldiRecognizer, Model, SetLogLevel
+    SetLogLevel(0)
+    KaldiRecognizer(Model(model_path), SAMPLE_RATE, sys.stdin.buffer.read().decode("utf-8"))
 
 
 def missing_words(model_path: str, words: list[str]) -> list[str]:
@@ -278,7 +279,13 @@ def missing_words(model_path: str, words: list[str]) -> list[str]:
     import subprocess
     import sys
     try:
-        r = subprocess.run([sys.executable, "-c", _VOCAB_CHECK, model_path],
+        model_path = str(Path(model_path).resolve())  # у подпроцесса другая папка
+        if getattr(sys, "frozen", False):
+            cmd = [sys.executable, "--vocab-check", model_path]
+        else:
+            cmd = [sys.executable, "-m", "clipper", "--vocab-check", model_path]
+        r = subprocess.run(cmd, cwd=str(Path(__file__).resolve().parent.parent)
+                           if not getattr(sys, "frozen", False) else None,
                            input=json.dumps(words, ensure_ascii=False).encode("utf-8"),
                            capture_output=True, timeout=60)
     except Exception:

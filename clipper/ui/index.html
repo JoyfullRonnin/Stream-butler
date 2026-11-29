@@ -3,101 +3,172 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stream Clipper</title>
+<title>Stream Butler</title>
 <style>
+/* Панель подстраивается под место, где её открыли:
+   док OBS (узко) → окно программы → полноэкранный монитор (боковое меню).
+   1rem плавно растёт с шириной окна, все размеры заданы в rem/em. */
 :root{
   --bg:#18171c; --panel:#222129; --panel2:#2b2a33; --line:#3a3944; --text:#ecebf2;
   --muted:#9c9aab; --accent:#9146ff; --accent2:#a970ff; --ok:#3ecf8e; --bad:#ff5c6c;
-  --warn:#f5b942; --live:#ff3b4f; --radius:10px;
-  font-family: "Segoe UI", system-ui, sans-serif; font-size:14px; color-scheme: dark;
+  --warn:#f5b942; --live:#ff3b4f; --radius:.75rem; --gap:clamp(.6rem, 1vw, 1rem);
+  --side:15rem;
+  font-family:"Segoe UI", system-ui, sans-serif; color-scheme:dark;
 }
+html{font-size:clamp(14px, calc(10px + .3vw), 20px)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text)}
+body{margin:0;background:var(--bg);color:var(--text);line-height:1.4}
 button,input,select,textarea{font:inherit;color:inherit}
-header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 14px 0}
-.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.brand{font-weight:700;letter-spacing:.2px;margin-right:auto}
+a{color:var(--accent2)}
+:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+
+/* ---------- шапка ---------- */
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:.7rem var(--gap) 0}
+.top{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+.brand{font-weight:700;font-size:1.1rem;letter-spacing:.2px;margin-right:auto;white-space:nowrap}
 .brand span{color:var(--accent2)}
-.pills{display:flex;gap:6px;flex-wrap:wrap}
-.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:99px;background:var(--panel2);font-size:12px;color:var(--muted);white-space:nowrap}
-.pill i{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block}
+.pills{display:flex;gap:.4rem;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:.4rem;padding:.2rem .65rem;border-radius:99px;background:var(--panel2);font-size:.85rem;color:var(--muted);white-space:nowrap}
+.pill i{width:.55rem;height:.55rem;border-radius:50%;background:var(--muted);display:inline-block;flex:none}
 .pill.ok i{background:var(--ok)} .pill.bad i{background:var(--bad)} .pill.live{background:var(--live);color:#fff} .pill.live i{background:#fff}
-nav{display:flex;gap:2px;overflow-x:auto;margin-top:10px;scrollbar-width:none}
-nav button{background:none;border:0;padding:8px 11px;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+.pill em{font-style:normal;overflow:hidden;text-overflow:ellipsis}
+nav{display:flex;gap:.15rem;flex-wrap:wrap;margin-top:.6rem}
+nav button{background:none;border:0;padding:.55rem .8rem;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap;border-radius:.4rem .4rem 0 0}
+nav button:hover{color:var(--text);background:var(--panel)}
 nav button.on{color:var(--text);border-color:var(--accent)}
-main{max-width:860px;margin:0 auto;padding:14px 14px 90px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:12px}
-.card h3{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600}
-.banner{border-radius:var(--radius);padding:10px 12px;margin-bottom:12px;background:#3a2530;border:1px solid #6b3344}
+
+/* ---------- содержимое ---------- */
+main{max-width:min(100%, 72rem);margin:0 auto;padding:var(--gap) var(--gap) 6rem;container-type:inline-size;container-name:main}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:1rem;margin-bottom:var(--gap);container-type:inline-size;min-width:0}
+.card h3{margin:0 0 .7rem;font-size:.85rem;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600}
+.banner{border-radius:var(--radius);padding:.75rem .9rem;margin-bottom:var(--gap);background:#3a2530;border:1px solid #6b3344}
 .banner.info{background:#2a2540;border-color:#4b3d80}
-.banner b{display:block;margin-bottom:4px}
-.btns{display:flex;flex-wrap:wrap;gap:8px}
-.btn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;transition:background .15s,border-color .15s}
+.banner b{display:block;margin-bottom:.3rem}
+.btns{display:flex;flex-wrap:wrap;gap:.55rem}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:.55rem;padding:.55rem 1rem;cursor:pointer;transition:background .15s,border-color .15s;min-height:2.4rem}
 .btn:hover{border-color:var(--accent2)} .btn:active{transform:translateY(1px)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .btn.primary:hover{background:var(--accent2)}
-.btn.big{padding:12px 18px;font-weight:600}
+.btn.big{padding:.8rem 1.3rem;font-weight:600;font-size:1.05rem}
 .btn.on{border-color:var(--accent);background:#33284d}
-.btn.small{padding:4px 9px;font-size:12px}
+.btn.small{padding:.3rem .65rem;font-size:.85rem;min-height:2rem}
 .btn.danger:hover{border-color:var(--bad)}
 .btn:disabled{opacity:.5;cursor:default}
-.meter{position:relative;height:22px;border-radius:6px;background:var(--panel2);overflow:hidden}
+/* кнопки, которые растягиваются по ширине карточки ровной сеткой */
+.btns.fill{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--min,7.5rem),1fr))}
+.btns.fill .btn{text-align:center}
+.meter{position:relative;height:1.5rem;border-radius:.45rem;background:var(--panel2);overflow:hidden}
 .meter .fill{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#3ecf8e,#c6d65a 70%,#ff5c6c);transition:width .08s linear}
 .meter .mark{position:absolute;top:0;bottom:0;width:2px;background:#fff;opacity:.7}
 .meter .mark.loud{background:var(--warn)}
-.meta-row{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:12px;margin-top:6px;flex-wrap:wrap}
-.counter{display:flex;align-items:center;gap:8px}
-.counter .n{font-size:22px;font-weight:700;min-width:40px;text-align:center}
-.log{font-family:Consolas,monospace;font-size:12px;line-height:1.45;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-word;color:#c9c7d6}
+.meta-row{display:flex;justify-content:space-between;gap:.7rem;color:var(--muted);font-size:.85rem;margin-top:.45rem;flex-wrap:wrap}
+.counter{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.counter .n{font-size:1.9rem;font-weight:700;min-width:3rem;text-align:center;font-variant-numeric:tabular-nums}
+.log{font-family:Consolas,monospace;font-size:.85rem;line-height:1.45;max-height:22rem;overflow:auto;white-space:pre-wrap;word-break:break-word;color:#c9c7d6}
 .log .hl{color:#fff;font-weight:600} .log .err{color:var(--bad)} .log .t{color:#6f6d7d}
-.clips{display:flex;flex-direction:column;gap:6px}
-.clip{display:flex;gap:10px;align-items:baseline;font-size:13px;flex-wrap:wrap}
+.clips{display:flex;flex-direction:column;gap:.45rem;max-height:18rem;overflow:auto}
+.clip{display:flex;gap:.7rem;align-items:baseline;font-size:.9rem;flex-wrap:wrap}
 .clip .t{color:var(--muted);font-variant-numeric:tabular-nums}
-.clip a{color:var(--accent2);word-break:break-all}
-.tag{font-size:11px;padding:1px 7px;border-radius:99px;background:var(--panel2);color:var(--muted)}
-.empty{color:var(--muted);font-size:13px}
-/* формы */
-.field{display:grid;grid-template-columns:minmax(150px,240px) 1fr;gap:6px 14px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
-.field:first-of-type{border-top:0}
+.clip a{word-break:break-all}
+.tag{font-size:.8rem;padding:.05rem .5rem;border-radius:99px;background:var(--panel2);color:var(--muted)}
+.empty{color:var(--muted);font-size:.9rem}
+.hint{color:var(--muted);font-size:.85rem}
+
+/* «Пульт»: одна колонка в доке, две в окне, три на широком экране */
+.dash{display:grid;gap:0 var(--gap);grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"mic" "act" "cam" "scn" "dth" "clp" "log"}
+.a-mic{grid-area:mic} .a-act{grid-area:act} .a-cam{grid-area:cam} .a-scn{grid-area:scn}
+.a-dth{grid-area:dth} .a-clp{grid-area:clp} .a-log{grid-area:log}
+@container main (min-width: 44rem){
+  .dash{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"mic mic" "act act" "cam cam" "scn dth" "clp log"}
+}
+@container main (min-width: 62rem){
+  .dash{grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-areas:"mic log" "act log" "cam log" "scn dth" "clp clp";grid-template-rows:auto auto auto auto 1fr}
+  .a-log{display:flex;flex-direction:column}
+  .a-log .log{flex:1;max-height:none;min-height:16rem;height:0}
+}
+@container main (min-width: 88rem){
+  .dash{grid-template-columns:repeat(3,minmax(0,1fr));
+    grid-template-areas:"mic mic log" "act cam log" "scn dth log" "clp clp log";grid-template-rows:auto auto auto 1fr}
+  .a-clp .clips{max-height:none}
+}
+
+/* ---------- формы настроек ---------- */
+.cards{display:grid;gap:0 var(--gap);grid-template-columns:repeat(auto-fit,minmax(min(100%,30rem),1fr));align-items:start}
+.field{display:grid;grid-template-columns:minmax(9rem,15rem) minmax(0,1fr);gap:.4rem 1rem;align-items:center;padding:.65rem 0;border-top:1px solid var(--line)}
+.card h3 + .field,.field:first-child{border-top:0}
 .field label{font-weight:500}
-.field .help{grid-column:1/-1;color:var(--muted);font-size:12px;margin-top:-2px}
-.field input[type=text],.field input[type=number],.field input[type=password],.field select,.field textarea,.tbl input,.tbl select{
-  width:100%;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 9px;outline:none}
-.field input:focus,.field select:focus,.tbl input:focus,.tbl select:focus{border-color:var(--accent2)}
-.range{display:flex;align-items:center;gap:10px}
+.field .help{grid-column:1/-1;color:var(--muted);font-size:.85rem;margin-top:-.1rem}
+@container (max-width: 30rem){ .field{grid-template-columns:1fr} }
+.field input[type=text],.field input[type=number],.field input[type=password],.field select,.field textarea,.tbl input,.tbl select,.inp{
+  width:100%;background:var(--bg);border:1px solid var(--line);border-radius:.5rem;padding:.5rem .65rem;outline:none;min-height:2.3rem}
+.field input:focus,.field select:focus,.tbl input:focus,.tbl select:focus,.inp:focus{border-color:var(--accent2)}
+.range{display:flex;align-items:center;gap:.7rem}
 .range input{flex:1;accent-color:var(--accent)}
-.range output{min-width:46px;text-align:right;font-variant-numeric:tabular-nums}
-.switch{position:relative;width:40px;height:22px;display:inline-block}
+.range output{min-width:3.2rem;text-align:right;font-variant-numeric:tabular-nums}
+.switch{position:relative;width:2.85rem;height:1.6rem;display:inline-block;vertical-align:middle}
 .switch input{opacity:0;width:0;height:0}
 .switch span{position:absolute;inset:0;border-radius:99px;background:var(--panel2);border:1px solid var(--line);transition:.15s;cursor:pointer}
-.switch span:after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--muted);transition:.15s}
+.switch span:after{content:"";position:absolute;left:.2rem;top:50%;transform:translateY(-50%);width:1.05rem;height:1.05rem;border-radius:50%;background:var(--muted);transition:.15s}
 .switch input:checked+span{background:var(--accent);border-color:var(--accent)}
-.switch input:checked+span:after{left:21px;background:#fff}
-.sub{margin:16px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--accent2);font-weight:600}
-.sub:first-child{margin-top:0}
-.warn{background:#3b3220;border:1px solid #6b5a2a;color:#f3d99a;border-radius:8px;padding:8px 10px;font-size:13px;margin-top:10px}
+.switch input:checked+span:after{left:calc(100% - 1.25rem);background:#fff}
+.switch input:focus-visible+span{outline:2px solid var(--accent2);outline-offset:2px}
+.warn{background:#3b3220;border:1px solid #6b5a2a;color:#f3d99a;border-radius:.55rem;padding:.55rem .7rem;font-size:.9rem;margin:.7rem 0 var(--gap)}
+.card .warn:last-child{margin-bottom:0}
 .tbl{width:100%;border-collapse:collapse}
-.tbl th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:4px 6px}
-.tbl td{padding:4px 6px;vertical-align:middle}
-.savebar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#2a2340;border-top:1px solid var(--accent);padding:10px 14px;display:none;justify-content:flex-end;align-items:center;gap:10px}
+.tbl th{text-align:left;font-weight:500;color:var(--muted);font-size:.85rem;padding:.3rem .4rem}
+.tbl td{padding:.3rem .4rem;vertical-align:middle}
+.scroll-x{overflow-x:auto}
+.progress{height:.5rem;background:var(--panel2);border-radius:99px;overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.card.narrow{max-width:56rem;margin-left:0}
+.row{display:flex;gap:.55rem;flex-wrap:wrap;align-items:center}
+.row > .grow{flex:1;min-width:12rem}
+
+/* ---------- нижняя панель и уведомления ---------- */
+.savebar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#2a2340;border-top:1px solid var(--accent);padding:.7rem var(--gap);display:none;justify-content:flex-end;align-items:center;gap:.7rem;flex-wrap:wrap}
 .savebar.show{display:flex}
 .savebar span{margin-right:auto;color:#d8cdfa}
-.toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:#33313d;border:1px solid var(--line);padding:9px 14px;border-radius:9px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:90vw}
+.toast{position:fixed;left:50%;bottom:5rem;transform:translateX(-50%);background:#33313d;border:1px solid var(--line);padding:.65rem 1rem;border-radius:.65rem;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:90vw}
 .toast.show{opacity:1}
-.code{font-family:Consolas,monospace;font-size:22px;letter-spacing:3px;font-weight:700;color:#fff}
-.hint{color:var(--muted);font-size:12px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media (max-width:560px){
-  .field{grid-template-columns:1fr}
-  .grid2{grid-template-columns:1fr}
-  main{padding:10px 10px 90px}
+.code{font-family:Consolas,monospace;font-size:1.6rem;letter-spacing:3px;font-weight:700;color:#fff}
+
+/* ---------- узко: док OBS ---------- */
+@media (max-width: 600px){
+  header{padding-top:.5rem}
+  .brand{font-size:1rem}
+  .pill{padding:.15rem .5rem;font-size:.8rem}
+  .pill em{display:none}               /* без имени сцены и логина */
+  nav{margin-top:.4rem}
+  nav button{padding:.45rem .55rem;font-size:.9rem}
+  .card{padding:.8rem}
+  .btn.big{padding:.7rem .9rem}
+  .savebar span{flex-basis:100%}
+}
+
+/* ---------- широко: боковое меню ---------- */
+@media (min-width: 1200px){
+  header{position:fixed;left:0;top:0;bottom:0;width:var(--side);border-bottom:0;border-right:1px solid var(--line);
+    padding:1.2rem .8rem;display:flex;flex-direction:column;gap:1rem;overflow-y:auto}
+  .top{display:contents}
+  .brand{font-size:1.25rem;margin:0 .4rem;order:-2}
+  nav{flex-direction:column;flex-wrap:nowrap;gap:.2rem;margin-top:0;order:-1}
+  nav button{text-align:left;border-bottom:0;border-left:3px solid transparent;border-radius:0 .5rem .5rem 0;padding:.6rem .9rem}
+  nav button.on{background:var(--panel);border-color:var(--accent)}
+  .pills{flex-direction:column;gap:.35rem;margin-top:auto;padding-top:1rem;border-top:1px solid var(--line)}
+  .pill{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.5rem;row-gap:.1rem;white-space:normal;border-radius:.5rem;padding:.4rem .65rem}
+  .pill em{grid-column:2;font-size:.8rem;opacity:.85;white-space:nowrap}
+  main{margin-left:var(--side);max-width:none;padding:calc(var(--gap)*1.5) calc(var(--gap)*2) 6rem}
+  main > *{max-width:110rem;margin-left:auto;margin-right:auto}
+  .savebar{left:var(--side)}
+  .toast{left:calc(50% + var(--side)/2)}
 }
 </style>
 </head>
 <body>
 <header>
   <div class="top">
-    <div class="brand">Stream <span>Clipper</span></div>
+    <div class="brand">Stream <span>Butler</span></div>
     <div class="pills" id="pills"></div>
   </div>
   <nav id="nav"></nav>
@@ -111,20 +182,241 @@ main{max-width:860px;margin:0 auto;padding:14px 14px 90px}
 <div class="toast" id="toast"></div>
 
 <script>
+// ---------- перевод панели (ключ — русская строка из кода) ----------
+const I18N = {en: {
+"Есть несохранённые изменения":"You have unsaved changes",
+"Отменить":"Discard",
+"Сохранить и применить":"Save and apply",
+"Не получилось: ":"Failed: ",
+"Пульт":"Dashboard","Голос":"Voice","Сцены":"Scenes","Команды":"Commands","Чат":"Chat",
+"Награды":"Rewards","Авто-клипы":"Auto clips","Приложение":"App",
+"Клип на Twitch":"Twitch clip","Файл через OBS":"File via OBS","И то, и другое":"Both",
+"Пиксели":"Pixels","Чёрно-белое кино":"Black & white","Кислота":"Acid","Ночное зрение":"Night vision",
+"Вверх ногами":"Upside down","Зеркало":"Mirror","Вертолёт":"Helicopter","Великан":"Giant","Малыш":"Tiny",
+"Желе":"Jelly","Землетрясение":"Earthquake",
+"Камера: ":"Camera: ","Тряска источника":"Shake a source","Сцена на время":"Scene for a while",
+"Фильтр на время":"Filter for a while","Показать источник":"Show a source","Звук (.wav)":"Sound (.wav)",
+"Клип":"Clip","Маркер":"Marker",
+"Как в Windows":"Same as Windows","Русский":"Русский",
+"Распознавание":"Recognition","Голосовые команды":"Voice commands","Микрофон":"Microphone",
+"Микрофон, который слушает программа (на OBS не влияет).":"The microphone the app listens to (does not affect OBS).",
+"Усиление, dB":"Gain, dB",
+"Если микрофон тихий. Обычная речь на шкале «Пульта» должна быть около −30…−20 dB.":"For a quiet microphone. Normal speech on the Dashboard meter should sit around −30…−20 dB.",
+"Шумовой гейт":"Noise gate",
+"Глушит шум в паузах, чтобы распознавание не слышало слова в шуме.":"Mutes noise between phrases so recognition does not hear words in the noise.",
+"Порог гейта, dB":"Gate threshold, dB",
+"Больше — строже. Если обрезает тихие слова, уменьшите.":"Higher is stricter. Lower it if quiet words get cut off.",
+"Слово-активатор":"Wake word",
+"Команда звучит как «активатор + слово», например «джарвис клип». Пусто — без активатора.":"A command is “wake word + word”, e.g. “jarvis clip”. Empty — no wake word.",
+"Слова для клипа":"Clip words","Через запятую.":"Comma-separated.","Слова для маркера":"Marker words",
+"Доп. слова":"Extra words",
+"Программа слушает только слова команд. Сюда — другие формы, если нужны.":"The app only listens for command words. Put other word forms here if needed.",
+"Защита от ложных срабатываний":"False trigger protection",
+"Только отдельной фразой":"Standalone phrase only",
+"Команда засчитывается, только если между паузами сказано ровно «активатор + слово». Отсекает случайные совпадения посреди разговора.":"A command counts only if exactly “wake word + word” is said between pauses. Filters out accidental matches mid-sentence.",
+"Перепроверка":"Double check",
+"Второе распознавание свободной речи слушает то же самое: команда пройдёт, только если и оно услышало похожие слова. Нагрузка на процессор примерно вдвое выше.":"A second free-speech recognizer listens to the same audio: the command passes only if it heard similar words too. About twice the CPU load.",
+"Строгость перепроверки":"Double check strictness",
+"Выше — строже. Если настоящие команды не проходят, уменьшите до 0.5.":"Higher is stricter. If real commands are rejected, lower it to 0.5.",
+"Пауза между командами, с":"Pause between commands, s",
+"Мин. уверенность":"Min. confidence",
+"Отсев совсем неуверенных распознаваний.":"Drops very unsure recognitions.",
+"Макс. слов без активатора":"Max words without wake word",
+"Только если активатор не задан.":"Only when no wake word is set.",
+"Повтор":"Replay","Включено":"Enabled","Слово":"Word","Сцена повтора":"Replay scene",
+"Сцена, где лежит медиа-источник повтора.":"The scene that holds the replay media source.",
+"Медиа-источник":"Media source",
+"Источник «Медиа» в этой сцене; файл программа подставит сама.":"A Media source in that scene; the app sets the file itself.",
+"Сколько секунд показать":"Seconds to show",
+"Анимированная надпись":"Animated label",
+"Браузерный источник в сцене повтора; программа перезапускает анимацию на каждый повтор.":"A browser source in the replay scene; the app restarts its animation on every replay.",
+"Тишина":"Mute","Микрофон в OBS":"Microphone in OBS",
+"Источник звука, который выключается и включается.":"The audio source that gets muted and unmuted.",
+"Заглушка":"Cover","Источник-заглушка":"Cover source",
+"Картинка или цвет поверх всего; должен быть в сценах, где нужен.":"An image or color on top of everything; it must be in the scenes where you need it.",
+"Счётчик смертей":"Death counter","Текстовый источник":"Text source",
+"Текст (GDI+), куда писать счётчик. Пусто — только в панели.":"A Text (GDI+) source for the counter. Empty — panel only.","Текст на экране":"On-screen text",
+"{n} — число смертей.":"{n} is the number of deaths.",
+"Команда в чате":"Chat command","Пусто — выключено.":"Empty — off.","Ответ в чат":"Chat reply",
+"Перерыв":"Break","Сцена перерыва":"Break scene",
+"При переходе на неё — сообщение в чат и таймер.":"Switching to it posts a chat message and starts the timer.",
+"Минут":"Minutes","Сообщение в чат":"Chat message",
+"{minutes} — минуты. Пусто — не писать.":"{minutes} is the minutes. Empty — post nothing.",
+"Текстовый источник таймера":"Timer text source","Пусто — без таймера.":"Empty — no timer.",
+"Текст таймера":"Timer text","{mm} и {ss} — минуты и секунды.":"{mm} and {ss} are minutes and seconds.",
+"Когда время вышло":"When time is up",
+"Эффекты камеры":"Camera effects","Источники камеры":"Camera sources",
+"Через запятую. В сцене эфира эффект применяется к первому найденному, например «Камера, Камера клон».":"Comma-separated. The effect applies to the first one found in the live scene, e.g. “Camera, Camera clone”.",
+"Максимум секунд на эффект":"Max seconds per effect",
+"Любой эффект длится не дольше этого, даже если в награде указано больше.":"No effect lasts longer than this, even if the reward says more.",
+"Камера поверх захвата экрана":"Camera above screen capture",
+"Пока идёт эффект движения (DVD, Великан и т.п.), камера поднимается над захватом экрана/окна/игры, потом возвращается на свой слой. Алерты и заглушка остаются сверху.":"During a motion effect (DVD, Giant and so on) the camera moves above screen/window/game capture, then returns to its layer. Alerts and the cover stay on top.",
+"Подтверждение команд":"Command feedback","Звук при команде":"Sound on command",
+"Может попасть в эфир, если OBS захватывает звук рабочего стола.":"May end up on stream if OBS captures desktop audio.",
+"Свой звук (.wav)":"Custom sound (.wav)",
+"Путь к файлу. Пусто — системный сигнал.":"Path to a file. Empty — system beep.",
+"Мигающий источник":"Flashing source",
+"Скрытый источник, который покажется после клипа.":"A hidden source that shows up after a clip.",
+"Сколько секунд показывать":"Seconds to show",
+"Подключение":"Connection",
+"Уже вписан; свой можно взять на dev.twitch.tv (приложение типа Public).":"Already filled in; you can use your own from dev.twitch.tv (a Public app).",
+"Канал для чата":"Chat channel","Пусто — ваш канал.":"Empty — your channel.",
+"Клипы и маркеры":"Clips and markers","Клип по команде":"Clip on command","Авто-клип":"Auto clip",
+"Клипы на Twitch видны всем — авто-клипы лучше держать локально.":"Twitch clips are public, so auto clips are better kept local.",
+"Длина клипа, с":"Clip length, s","Название клипа":"Clip title",
+"Пусто — название от Twitch. Можно {source} и {reason}.":"Empty — Twitch picks the title. You can use {source} and {reason}.",
+"Если Twitch отказал — сохранить в OBS":"If Twitch refuses, save in OBS",
+"Маркеры на VOD":"Markers on VOD","Ссылку на клип в чат":"Post clip link to chat",
+"Текст со ссылкой":"Message with link","{url} — ссылка на клип.":"{url} is the clip link.",
+"Рейды":"Raids","Реагировать на рейды":"React to raids","Шаут-аут":"Shoutout",
+"Twitch разрешает раз в 2 минуты и только в эфире.":"Twitch allows one every 2 minutes and only while live.",
+"Приветствие в чат":"Chat greeting",
+"{name} — кто зарейдил, {viewers} — сколько зрителей.":"{name} is the raider, {viewers} is the viewer count.",
+"Команды в чате":"Chat commands","Читать чат":"Read chat","Команды клипа":"Clip commands",
+"Команды маркера":"Marker commands","Только вы и модераторы":"Only you and moderators",
+"Зрителям остаётся общий клип ниже.":"Viewers still have the crowd clip below.",
+"Клип от зрителей":"Crowd clip","Сколько разных зрителей":"How many different viewers",
+"Столько людей должны написать команду клипа. 0 — выключено.":"This many people must type the clip command. 0 — off.",
+"За сколько секунд":"Within seconds","Дубли":"Duplicates","Склеивать повторы, с":"Merge repeats, s",
+"Клип или маркер сразу после другого считается дублем.":"A clip or marker right after another one counts as a duplicate.",
+"Включены":"Enabled",
+"Всплеск чата, хайп-эмоуты и громкий голос дают оценку; выше порога — клип.":"Chat spikes, hype emotes and a loud voice add up to a score; above the threshold you get a clip.",
+"Порог":"Threshold","Меньше — больше клипов.":"Lower means more clips.",
+"Минимум между клипами, с":"Min. time between clips, s","Вес сигналов":"Signal weights",
+"Всплеск чата":"Chat spike","Хайп-эмоуты":"Hype emotes","Громкий голос":"Loud voice",
+"На маленьком канале поставьте 1.0 — тогда хватит одного крика.":"On a small channel set it to 1.0 so a single shout is enough.",
+"Громкость":"Loudness","Громче обычной речи на, dB":"Louder than normal speech by, dB",
+"Не тише, dB":"At least, dB","Длится не меньше, с":"Lasts at least, s",
+"Всплеск чата во сколько раз":"Chat spike ratio","Минимум сообщений за 10 с":"Min. messages per 10 s",
+"Хайп-эмоуты и слова":"Hype emotes and words",
+"Через запятую. Латиница — точное слово с учётом регистра, кириллица — часть слова.":"Comma-separated. Latin text matches the exact case-sensitive word, Cyrillic matches part of a word.",
+"Подключение к OBS":"OBS connection","Адрес":"Host","Порт":"Port","Пароль WebSocket":"WebSocket password",
+"OBS → Инструменты → Настройки WebSocket-сервера.":"OBS → Tools → WebSocket Server Settings.",
+"Буфер повтора":"Replay buffer","Включать буфер повтора сам":"Start the replay buffer automatically",
+"Ждать после момента, с":"Wait after the moment, s","Чтобы в файл попала реакция.":"So the reaction makes it into the file.",
+"Метка в имени файла":"Tag in file name","[voice] / [chat] / [auto] в конце имени.":"[voice] / [chat] / [auto] at the end of the name.",
+"Главы в записи":"Chapters in recording","OBS 30.2+, формат Hybrid MP4.":"OBS 30.2+, Hybrid MP4 format.",
+"Окно и панель":"Window and panel","Открывать окно приложения":"Open the app window",
+"Иначе панель только в браузере / доке OBS.":"Otherwise the panel is only in a browser / OBS dock.",
+"Открывать браузер при запуске":"Open the browser on start","Порт панели":"Panel port",
+"Меняется после полного перезапуска программы.":"Takes effect after a full app restart.",
+"Проверять обновления при запуске":"Check for updates on start","Файлы":"Files",
+"Модель распознавания":"Speech model",
+"Папка модели Vosk: путь от папки данных или полный. Проще выбрать язык речи выше.":"Vosk model folder: relative to the data folder or a full path. Picking the speech language above is easier.",
+"Таблица моментов (CSV)":"Moments table (CSV)",
+"Все клипы и маркеры с таймкодами, открывается в Excel.":"All clips and markers with timestamps; opens in Excel.",
+"Файл счётчика смертей":"Death counter file",
+"Нет связи":"No connection","программа не отвечает":"the app is not responding","В ЭФИРЕ":"LIVE",
+"Награды за баллы и рейды":"Channel point rewards and raids",
+"Программа остановилась":"The app has stopped",
+"Исправьте настройки и сохраните — программа запустится снова.":"Fix the settings and save, and the app will start again.",
+"Вышла новая версия {v}":"Version {v} is out","Скачать на GitHub":"Download on GitHub",
+"Действия":"Actions","Микрофон выкл.":"Mic off","Убрать заглушку":"Remove cover","Скрыть":"Hide",
+"Голосом:":"By voice:",
+"То же, что награды зрителей. Длительность — как в таблице наград или по умолчанию.":"Same as viewer rewards. Duration comes from the rewards table or the default.",
+"Сцен для голоса пока нет — добавьте на вкладке «Сцены».":"No voice scenes yet. Add some on the Scenes tab.",
+"Смерти":"Deaths","Сброс":"Reset","В чате:":"In chat:","выключено":"off","События":"Events",
+"Сбросить счётчик смертей?":"Reset the death counter?",
+"Вход в Twitch":"Twitch sign-in","Откройте {link} и подтвердите код:":"Open {link} and confirm the code:",
+"После подтверждения программа перезапустится сама.":"The app restarts by itself once you confirm.",
+"Вход не удался":"Sign-in failed","Попробовать снова":"Try again","Нужно войти в Twitch":"Sign in to Twitch",
+"Клипы, маркеры и сообщения в чат работают после входа.":"Clips, markers and chat messages work after you sign in.",
+"Войти в Twitch":"Sign in to Twitch","Пока тихо.":"Nothing yet.",
+"голос":"voice","чат":"chat","авто":"auto","панель":"panel","награда":"reward","клип":"clip","маркер":"marker",
+"эфир":"stream","Клипов пока нет.":"No clips yet.",
+"норма: слушаю речь…":"baseline: listening…","норма {b} · крик от {l} dB":"baseline {b} · shout from {l} dB",
+"гейт открыт":"gate open","гейт закрыт":"gate closed",
+"задан — оставьте пустым, чтобы не менять":"set; leave empty to keep it","не задан":"not set",
+"По умолчанию (Windows)":"Default (Windows)"," — по умолчанию":" (default)"," (сейчас в настройках)":" (in settings now)",
+"имя сцены OBS":"OBS scene name","имя источника OBS":"OBS source name",
+"OBS не отвечает — списки сцен и источников пустые, имена можно вписать вручную.":"OBS is not responding, so scene and source lists are empty; you can type names by hand.",
+"Аккаунт":"Account","Вход выполнен: {login}":"Signed in as {login}","нет входа":"not signed in",
+"Войти заново":"Sign in again","МБ":"MB",
+"Язык":"Language","Язык интерфейса":"Interface language",
+"Меняется сразу; сохраните, чтобы запомнить.":"Changes right away; save to keep it.",
+"Язык речи":"Speech language",
+"✓ — уже скачана. Модели берутся с alphacephei.com и лежат в папке данных, в models.":"✓ means already downloaded. Models come from alphacephei.com and live in the data folder under models.",
+"Загружаю список моделей…":"Loading the model list…",
+"Слова команд для языка":"Default command words",
+"Папка данных":"Data folder",
+"Настройки, токен Twitch, модели речи, счётчик смертей, лог и свои оверлеи.":"Settings, Twitch token, speech models, death counter, log and your own overlays.",
+"Перенести":"Move","Открыть папку":"Open folder","Открыть лог":"Open log",
+"Таблица моментов":"Moments table","Модели речи":"Speech models",
+"Ещё не проверяли.":"Not checked yet.","Не удалось проверить: {e}":"Could not check: {e}",
+"Релизов на GitHub пока нет.":"No releases on GitHub yet.","Установлена последняя версия.":"You have the latest version.",
+"Обновления":"Updates","Версия программы:":"App version:","Проверить сейчас":"Check now",
+"Перенос настроек":"Move settings",
+"Файл со всеми настройками, чтобы перенести их на другой ПК. Пароля OBS и входа в Twitch в нём нет.":"A file with all settings to move them to another PC. It has no OBS password and no Twitch sign-in.",
+"Сохранить в файл":"Save to file","Загрузить из файла":"Load from file",
+"Подставить стандартные слова этого языка: активатор, клип, маркер, повтор и т.д. Сцены останутся как есть.":"Use this language's standard words: wake word, clip, marker, replay and so on. Scenes stay as they are.",
+"Для этого языка стандартных слов нет — впишите свои на вкладках «Голос» и «Команды».":"No standard words for this language. Type your own on the Voice and Commands tabs.",
+"Используется":"In use","Включить":"Use it","Скачать и включить":"Download and use",
+"Скачиваю {name}: {p}%":"Downloading {name}: {p}%","Ошибка: {e}":"Error: {e}",
+"Сначала сохраните изменения":"Save your changes first",
+"Распознавание переключено, программа перезапускается…":"Speech model switched, the app is restarting…",
+"Сохранено: {p}":"Saved: {p}",
+"Заменить все настройки содержимым {f}? Текущие сохранятся в config.toml.bak.":"Replace all settings with {f}? The current ones are kept in config.toml.bak.",
+"Настройки загружены, программа перезапускается…":"Settings loaded, the app is restarting…",
+"Сейчас: {p}. По умолчанию: {d}":"Now: {p}. Default: {d}",
+"Укажите новую папку":"Enter a new folder",
+"Перенести все данные в {p}? Программа остановится на время переноса.":"Move all data to {p}? The app pauses while moving.",
+"Переношу…":"Moving…","Данные перенесены":"Data moved","Сейчас: {p}":"Now: {p}",
+"Модель {name} скачана":"Model {name} downloaded","Модель не скачалась: {e}":"Model download failed: {e}",
+"Смена сцен голосом":"Voice scene switching","Сцена OBS":"OBS scene","+ Добавить":"+ Add",
+"Команда: «{ww}слово». Слово должно быть в словаре модели — проверка ниже.":"Command: “{ww}word”. The word must be in the model's vocabulary; see the check below.",
+"слово":"word","сцена":"scene","источник":"source","источник:фильтр":"source:filter","путь к .wav":"path to .wav",
+"Звук при покупке награды":"Sound when a reward is redeemed","Играть звук":"Play sound",
+"Чтобы вы слышали, что зритель что-то купил. Звук идёт в устройство вывода Windows: если OBS захватывает «Звук рабочего стола» с него же, его услышат и зрители.":"So you hear that a viewer redeemed something. It plays on the Windows output device; if OBS captures Desktop Audio from the same device, viewers hear it too.",
+"пусто — встроенная 8-битная «монетка»":"empty — built-in 8-bit coin sound","▶ Послушать":"▶ Listen",
+"Награды за баллы канала":"Channel point rewards",
+"Сработает, когда зритель купит награду с таким же названием. «Создать на Twitch» сам заведёт на канале награды, которых там ещё нет (нужно сначала сохранить таблицу).":"Fires when a viewer redeems a reward with the same title. “Create on Twitch” adds the rewards your channel does not have yet (save the table first).",
+"Название награды":"Reward title","Действие":"Action","Цель":"Target","Сек.":"Sec.","Цена":"Cost","Кулдаун, с":"Cooldown, s",
+"камера сама":"camera is found automatically","+ Добавить награду":"+ Add reward",
+"+ Набор эффектов камеры":"+ Camera effect set","Создать на Twitch":"Create on Twitch",
+"Эффекты камеры сами находят камеру в сцене эфира и после эффекта возвращают её на место; несколько наград подряд идут по очереди. Цена и кулдаун нужны только для «Создать на Twitch» — у существующих наград они меняются на Twitch.":"Camera effects find the camera in the live scene and put it back afterwards; several rewards in a row play one after another. Cost and cooldown are only used by “Create on Twitch”; for existing rewards change them on Twitch.",
+"Нужен вход в Twitch, иначе награды не придут.":"Sign in to Twitch, otherwise rewards will not arrive.",
+"Добавлено эффектов: {n}. Сохраните, потом «Создать на Twitch».":"Effects added: {n}. Save, then “Create on Twitch”.",
+"Все эффекты уже в таблице":"All effects are already in the table",
+"Создано: {c}, уже были: {s}":"Created: {c}, already existed: {s}",", ошибки: ":", errors: ",
+"Модель распознавания не знает слов: {w}. Их она не услышит — выберите другие.":"The speech model does not know these words: {w}. It will not hear them, so pick others.",
+"Сохранено, программа перезапускается…":"Saved, the app is restarting…","Не сохранилось: ":"Not saved: ",
+"Загрузка…":"Loading…","Вход в Twitch выполнен":"Signed in to Twitch",
+"Рейд от {name}: {n} зрителей!":"Raid from {name}: {n} viewers!",
+"Не удалось загрузить настройки":"Could not load settings",
+}};
+
 "use strict";
 // ---------- состояние ----------
 const S = {status:{}, cfg:null, orig:null, meta:{devices:[], scenes:[], inputs:[]},
-           log:[], clips:[], level:null, auth:null, tab:"dash", connected:false, vocab:[]};
+           log:[], clips:[], level:null, auth:null, tab:"dash", connected:false, vocab:[],
+           lang:"ru", app:null, catalog:null, model:null};
 const $ = (s, el=document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const get = (o, p) => p.split(".").reduce((a, k) => a == null ? a : a[k], o);
 const set = (o, p, v) => { const ks = p.split("."); let a = o;
   ks.slice(0, -1).forEach(k => a = a[k] ??= {}); a[ks.at(-1)] = v; };
 const clone = o => JSON.parse(JSON.stringify(o));
-const time = t => new Date(t * 1000).toLocaleTimeString("ru-RU");
+const time = t => new Date(t * 1000).toLocaleTimeString(S.lang === "en" ? "en-GB" : "ru-RU");
 
-function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add("show");
-  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 2600); }
+// ---------- язык ----------
+// Строки в коде — по-русски; t() отдаёт перевод из I18N.en, если выбран английский.
+// {имя} в строке подставляется из vars.
+function t(s, vars){
+  let r = (S.lang === "en" && I18N.en[s]) || s;
+  if (vars) for (const [k, v] of Object.entries(vars)) r = r.split("{" + k + "}").join(v);
+  return r;
+}
+function resolveLang(){
+  const want = S.cfg?.ui?.lang;
+  S.lang = want === "ru" || want === "en" ? want : (navigator.language || "").toLowerCase().startsWith("ru") ? "ru" : "en";
+  document.documentElement.lang = S.lang;
+  $("#savebar span").textContent = t("Есть несохранённые изменения");
+  $("#revert").textContent = t("Отменить");
+  $("#save").textContent = t("Сохранить и применить");
+}
+
+function toast(msg){ const el = $("#toast"); el.textContent = msg; el.classList.add("show");
+  clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove("show"), 3000); }
 
 async function api(path, body){
   const r = await fetch(path, body === undefined ? {} :
@@ -135,13 +427,14 @@ async function api(path, body){
 }
 async function act(kind, extra={}){
   try { await api("/api/action", {kind, ...extra}); }
-  catch(e){ toast("Не получилось: " + e.message); }
+  catch(e){ toast(t("Не получилось: ") + e.message); }
 }
 
 // ---------- вкладки и схема настроек ----------
 const TABS = [
   ["dash","Пульт"], ["voice","Голос"], ["scenes","Сцены"], ["cmds","Команды"],
   ["twitch","Twitch"], ["chat","Чат"], ["rewards","Награды"], ["auto","Авто-клипы"], ["obs","OBS"],
+  ["app","Приложение"],
 ];
 const TARGETS = [["twitch","Клип на Twitch"],["obs","Файл через OBS"],["both","И то, и другое"]];
 // эффекты камеры: ключ, название, длительность (с), цена в баллах, кулдаун (с)
@@ -151,11 +444,12 @@ const CAM_FX = [
   ["spin","Вертолёт",3,50,30], ["giant","Великан",10,50,60], ["tiny","Малыш",15,50,60],
   ["jelly","Желе",5,50,30], ["dvd","DVD",15,50,60], ["shake","Землетрясение",3,50,30],
 ];
-const ACTIONS = [...CAM_FX.map(([k, t]) => ["cam_" + k, "Камера: " + t]),
-  ["shake","Тряска источника"],["scene","Сцена на время"],["filter","Фильтр на время"],
-  ["source","Показать источник"],["sound","Звук (.wav)"],["clip","Клип"],["marker","Маркер"]];
+const actions = () => [...CAM_FX.map(([k, n]) => ["cam_" + k, t("Камера: ") + t(n)]),
+  ["shake",t("Тряска источника")],["scene",t("Сцена на время")],["filter",t("Фильтр на время")],
+  ["source",t("Показать источник")],["sound",t("Звук (.wav)")],["clip",t("Клип")],["marker",t("Маркер")]];
+const LANGS = [["","Как в Windows"],["ru","Русский"],["en","English"]];
 
-// [путь, подпись, тип, подсказка, параметры]
+// [путь, подпись, тип, подсказка, параметры]; подписи переводятся при выводе
 const SCHEMA = {
   voice: [
     ["#","Распознавание"],
@@ -178,22 +472,22 @@ const SCHEMA = {
     ["voice.max_command_words","Макс. слов без активатора","number","Только если активатор не задан.",{min:0,max:10,step:1}],
   ],
   cmds: [
-    ["#","Повтор: «… повтор»"],
+    ["#","Повтор"],
     ["replay.enabled","Включено","bool"],
     ["replay.word","Слово","text"],
     ["replay.scene","Сцена повтора","scene","Сцена, где лежит медиа-источник повтора."],
     ["replay.source","Медиа-источник","input","Источник «Медиа» в этой сцене; файл программа подставит сама."],
     ["replay.seconds","Сколько секунд показать","range","",{min:5,max:60,step:1}],
     ["replay.overlay_source","Анимированная надпись","input","Браузерный источник в сцене повтора; программа перезапускает анимацию на каждый повтор."],
-    ["#","Тишина: «… тишина»"],
+    ["#","Тишина"],
     ["mute.enabled","Включено","bool"],
     ["mute.word","Слово","text"],
     ["mute.source","Микрофон в OBS","input","Источник звука, который выключается и включается."],
-    ["#","Заглушка: «… скрыть»"],
+    ["#","Заглушка"],
     ["hide.enabled","Включено","bool"],
     ["hide.word","Слово","text"],
     ["hide.source","Источник-заглушка","input","Картинка или цвет поверх всего; должен быть в сценах, где нужен."],
-    ["#","Счётчик смертей: «… смерть»"],
+    ["#","Счётчик смертей"],
     ["deaths.enabled","Включено","bool"],
     ["deaths.word","Слово","text"],
     ["deaths.source","Текстовый источник","input","Текст (GDI+), куда писать счётчик. Пусто — только в панели."],
@@ -219,7 +513,7 @@ const SCHEMA = {
   ],
   twitch: [
     ["#","Подключение"],
-    ["twitch.client_id","Client ID","text","Из dev.twitch.tv → Заявки → ваше приложение (тип Public)."],
+    ["twitch.client_id","Client ID","text","Уже вписан; свой можно взять на dev.twitch.tv (приложение типа Public)."],
     ["twitch.channel","Канал для чата","text","Пусто — ваш канал."],
     ["#","Клипы и маркеры"],
     ["twitch.clip_target","Клип по команде","select","",{options:TARGETS}],
@@ -276,63 +570,74 @@ const SCHEMA = {
     ["obs.replay_seconds_after","Ждать после момента, с","number","Чтобы в файл попала реакция.",{min:0,max:30,step:1}],
     ["obs.rename_replays","Метка в имени файла","bool","[voice] / [chat] / [auto] в конце имени."],
     ["obs.record_chapters","Главы в записи","bool","OBS 30.2+, формат Hybrid MP4."],
-    ["output.log_file","Таблица моментов","text"],
-    ["#","Панель"],
+  ],
+  app: [
+    ["#","Окно и панель"],
     ["ui.window","Открывать окно приложения","bool","Иначе панель только в браузере / доке OBS."],
     ["ui.open_browser","Открывать браузер при запуске","bool"],
     ["ui.port","Порт панели","number","Меняется после полного перезапуска программы.",{min:1024,max:65535,step:1}],
+    ["ui.check_updates","Проверять обновления при запуске","bool"],
+    ["#","Файлы"],
+    ["voice.model_path","Модель распознавания","text","Папка модели Vosk: путь от папки данных или полный. Проще выбрать язык речи выше."],
+    ["output.log_file","Таблица моментов (CSV)","text","Все клипы и маркеры с таймкодами, открывается в Excel."],
+    ["deaths.file","Файл счётчика смертей","text"],
   ],
 };
 
 // ---------- статус ----------
 function pills(){
   const st = S.status, o = st.obs || {}, tw = st.twitch || {}, mic = st.mic || {}, ch = st.chat || {}, ev = st.events || {};
-  const p = (ok, label, title="") =>
-    `<span class="pill ${ok === true ? "ok" : ok === false ? "bad" : ""}" title="${esc(title)}"><i></i>${esc(label)}</span>`;
+  // label — коротко, detail — подробность (сцена, логин): в узком доке прячется
+  const p = (ok, label, detail="", title="") =>
+    `<span class="pill ${ok === true ? "ok" : ok === false ? "bad" : ""}" title="${esc(title || (label + (detail ? " · " + detail : "")))}"><i></i>${esc(label)}${detail ? `<em> · ${esc(detail)}</em>` : ""}</span>`;
   let h = "";
-  if (!S.connected) h += p(false, "нет связи с программой");
-  if (o.streaming) h += `<span class="pill live"><i></i>В ЭФИРЕ</span>`;
-  h += p(o.ok, o.ok ? `OBS · ${o.scene || ""}` : "OBS", o.error);
-  h += p(tw.ok, tw.ok ? `Twitch · ${tw.login}` : "Twitch", tw.error);
-  h += p(mic.ok, "Микрофон", mic.error);
-  h += p(ch.ok, "Чат", ch.off || ch.channel);
-  if (ev.ok !== undefined) h += p(ev.ok, "Награды/рейды");
+  if (!S.connected) h += p(false, t("Нет связи"), t("программа не отвечает"));
+  if (o.streaming) h += `<span class="pill live"><i></i>${t("В ЭФИРЕ")}</span>`;
+  h += p(o.ok, "OBS", o.ok ? o.scene : "", o.error);
+  h += p(tw.ok, "Twitch", tw.ok ? tw.login : "", tw.error);
+  h += p(mic.ok, t("Микрофон"), "", mic.error);
+  h += p(ch.ok, t("Чат"), "", ch.off || ch.channel);
+  if (ev.ok !== undefined) h += p(ev.ok, t("Награды"), "", t("Награды за баллы и рейды"));
   $("#pills").innerHTML = h;
 }
 
 // ---------- Пульт ----------
 function dash(){
-  const st = S.status, o = st.obs || {}, tw = st.twitch || {}, app = st.app || {};
+  const st = S.status, o = st.obs || {}, tw = st.twitch || {}, app = st.app || {}, up = st.update || {};
   const scenes = S.cfg ? Object.entries(S.cfg.scenes || {}) : [];
   const ww = S.cfg?.voice.wake_word ? S.cfg.voice.wake_word + " " : "";
+  const say = w => `«${esc(ww)}${esc(w)}»`;
   let h = "";
-  if (app.error) h += `<div class="banner"><b>Программа остановилась</b>${esc(app.error)}<div class="hint" style="margin-top:6px">Исправьте настройки и сохраните — программа запустится снова.</div></div>`;
+  if (app.error) h += `<div class="banner"><b>${t("Программа остановилась")}</b>${esc(app.error)}<div class="hint" style="margin-top:.45rem">${t("Исправьте настройки и сохраните — программа запустится снова.")}</div></div>`;
+  if (up.newer) h += `<div class="banner info"><b>${t("Вышла новая версия {v}", {v: esc(up.latest)})}</b>
+    <a href="${esc(up.url)}" target="_blank">${t("Скачать на GitHub")}</a></div>`;
   if (tw.need_login || S.auth) h += authCard();
-  h += `<div class="card"><h3>Микрофон</h3>
+  h += `<div class="dash"><div class="card a-mic"><h3>${t("Микрофон")}</h3>
     <div class="meter" id="meter"><div class="fill"></div><div class="mark" style="display:none"></div><div class="mark loud" style="display:none"></div></div>
     <div class="meta-row"><span id="lv">—</span><span id="lvbase"></span><span id="lvgate"></span></div></div>`;
-  h += `<div class="card"><h3>Действия</h3><div class="btns">
-      <button class="btn primary big" data-act="clip">Клип</button>
-      <button class="btn big" data-act="marker">Маркер</button>
-      <button class="btn big" data-act="replay">Повтор</button>
-      <button class="btn big ${o.mic_muted ? "on" : ""}" data-act="mute">${o.mic_muted ? "Микрофон выкл." : "Тишина"}</button>
-      <button class="btn big ${o.hidden ? "on" : ""}" data-act="hide">${o.hidden ? "Убрать заглушку" : "Скрыть"}</button>
+  h += `<div class="card a-act"><h3>${t("Действия")}</h3><div class="btns fill" style="--min:7.5rem">
+      <button class="btn primary big" data-act="clip">${t("Клип")}</button>
+      <button class="btn big" data-act="marker">${t("Маркер")}</button>
+      <button class="btn big" data-act="replay">${t("Повтор")}</button>
+      <button class="btn big ${o.mic_muted ? "on" : ""}" data-act="mute">${o.mic_muted ? t("Микрофон выкл.") : t("Тишина")}</button>
+      <button class="btn big ${o.hidden ? "on" : ""}" data-act="hide">${o.hidden ? t("Убрать заглушку") : t("Скрыть")}</button>
     </div>
-    <div class="hint" style="margin-top:8px">Голосом: «${esc(ww)}${esc(S.cfg?.voice.clip_words?.[0] || "клип")}», «${esc(ww)}${esc(S.cfg?.voice.marker_words?.[0] || "маркер")}», «${esc(ww)}${esc(S.cfg?.replay.word)}», «${esc(ww)}${esc(S.cfg?.mute.word)}», «${esc(ww)}${esc(S.cfg?.hide.word)}».</div></div>`;
-  h += `<div class="card"><h3>Эффекты камеры</h3><div class="btns">` +
-    CAM_FX.map(([k, t]) => `<button class="btn small" data-cam="${k}">${esc(t)}</button>`).join("") +
-    `</div><div class="hint" style="margin-top:8px">То же, что награды зрителей. Длительность — как в таблице наград или по умолчанию.</div></div>`;
-  h += `<div class="grid2"><div class="card"><h3>Сцены</h3><div class="btns">` +
+    <div class="hint" style="margin-top:.6rem">${t("Голосом:")} ${[S.cfg?.voice.clip_words?.[0], S.cfg?.voice.marker_words?.[0],
+      S.cfg?.replay.word, S.cfg?.mute.word, S.cfg?.hide.word].filter(Boolean).map(say).join(", ")}.</div></div>`;
+  h += `<div class="card a-cam"><h3>${t("Эффекты камеры")}</h3><div class="btns fill" style="--min:8.5rem">` +
+    CAM_FX.map(([k, n]) => `<button class="btn small" data-cam="${k}">${esc(t(n))}</button>`).join("") +
+    `</div><div class="hint" style="margin-top:.6rem">${t("То же, что награды зрителей. Длительность — как в таблице наград или по умолчанию.")}</div></div>`;
+  h += `<div class="card a-scn"><h3>${t("Сцены")}</h3><div class="btns${scenes.length ? " fill" : ""}" style="--min:7rem">` +
     (scenes.length ? scenes.map(([w, s]) =>
       `<button class="btn ${o.scene && o.scene.toLowerCase() === s.toLowerCase() ? "on" : ""}" data-scene="${esc(s)}" title="«${esc(ww + w)}»">${esc(s)}</button>`).join("")
-      : `<span class="empty">Сцен для голоса пока нет — добавьте на вкладке «Сцены».</span>`) +
+      : `<span class="empty">${t("Сцен для голоса пока нет — добавьте на вкладке «Сцены».")}</span>`) +
     `</div></div>
-    <div class="card"><h3>Смерти</h3><div class="counter">
+    <div class="card a-dth"><h3>${t("Смерти")}</h3><div class="counter">
       <button class="btn" data-death="-1">−</button><span class="n">${(st.deaths || {}).count ?? 0}</span>
-      <button class="btn" data-death="1">+</button><button class="btn small danger" data-death="reset">Сброс</button></div>
-      <div class="hint" style="margin-top:8px">Голосом: «${esc(ww)}${esc(S.cfg?.deaths.word)}». В чате: ${esc(S.cfg?.deaths.chat_command || "выключено")}</div></div></div>`;
-  h += `<div class="card"><h3>Клипы и маркеры</h3><div class="clips" id="clips"></div></div>`;
-  h += `<div class="card"><h3>События</h3><div class="log" id="log"></div></div>`;
+      <button class="btn" data-death="1">+</button><button class="btn small danger" data-death="reset">${t("Сброс")}</button></div>
+      <div class="hint" style="margin-top:.6rem">${t("Голосом:")} ${say(S.cfg?.deaths.word)}. ${t("В чате:")} ${esc(S.cfg?.deaths.chat_command || t("выключено"))}</div></div>`;
+  h += `<div class="card a-clp"><h3>${t("Клипы и маркеры")}</h3><div class="clips" id="clips"></div></div>`;
+  h += `<div class="card a-log"><h3>${t("События")}</h3><div class="log" id="log"></div></div></div>`;
   $("#main").innerHTML = h;
   renderClips(); renderLog(); renderLevel();
   $("#main").querySelectorAll("[data-act]").forEach(b => b.onclick = () => act(b.dataset.act));
@@ -343,7 +648,7 @@ function dash(){
   });
   $("#main").querySelectorAll("[data-death]").forEach(b => b.onclick = () => {
     const d = b.dataset.death;
-    if (d === "reset") { if (confirm("Сбросить счётчик смертей?")) act("death_set", {value:0}); }
+    if (d === "reset") { if (confirm(t("Сбросить счётчик смертей?"))) act("death_set", {value:0}); }
     else act("death", {value:+d});
   });
   bindAuth();
@@ -351,15 +656,15 @@ function dash(){
 
 function authCard(){
   const a = S.auth;
-  if (a && a.code) return `<div class="banner info"><b>Вход в Twitch</b>
-    Откройте <a href="${esc(a.uri)}" target="_blank" style="color:var(--accent2)">${esc(a.uri)}</a> и подтвердите код:
-    <div class="code" style="margin:8px 0">${esc(a.code)}</div>
-    <div class="hint">После подтверждения программа перезапустится сама.</div></div>`;
-  if (a && a.error) return `<div class="banner"><b>Вход не удался</b>${esc(a.error)}
-    <div style="margin-top:8px"><button class="btn small" id="login">Попробовать снова</button></div></div>`;
+  if (a && a.code) return `<div class="banner info"><b>${t("Вход в Twitch")}</b>
+    ${t("Откройте {link} и подтвердите код:", {link: `<a href="${esc(a.uri)}" target="_blank">${esc(a.uri)}</a>`})}
+    <div class="code" style="margin:.55rem 0">${esc(a.code)}</div>
+    <div class="hint">${t("После подтверждения программа перезапустится сама.")}</div></div>`;
+  if (a && a.error) return `<div class="banner"><b>${t("Вход не удался")}</b>${esc(a.error)}
+    <div style="margin-top:.6rem"><button class="btn small" id="login">${t("Попробовать снова")}</button></div></div>`;
   const tw = S.status.twitch || {};
-  return `<div class="banner info"><b>Нужно войти в Twitch</b>${esc(tw.error || "Клипы, маркеры и сообщения в чат работают после входа.")}
-    <div style="margin-top:8px"><button class="btn primary small" id="login">Войти в Twitch</button></div></div>`;
+  return `<div class="banner info"><b>${t("Нужно войти в Twitch")}</b>${esc(tw.error || t("Клипы, маркеры и сообщения в чат работают после входа."))}
+    <div style="margin-top:.6rem"><button class="btn primary small" id="login">${t("Войти в Twitch")}</button></div></div>`;
 }
 function bindAuth(){
   const b = $("#login");
@@ -371,21 +676,21 @@ function renderLog(){
   const el = $("#log"); if (!el) return;
   const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
   el.innerHTML = S.log.map(m => {
-    const cls = /^>>>|^\s*Twitch-клип готов/.test(m.text) ? "hl" : /ошибк|не удалось|не подключ|не найден|не запуст/i.test(m.text) ? "err" : "";
+    const cls = /^>>>|^\s*Twitch-клип готов/.test(m.text) ? "hl" : /ошибк|не удалось|не подключ|не найден|не запуст|не скачал/i.test(m.text) ? "err" : "";
     return `<div class="${cls}"><span class="t">${time(m.t)}</span> ${esc(m.text)}</div>`;
-  }).join("") || `<span class="empty">Пока тихо.</span>`;
+  }).join("") || `<span class="empty">${t("Пока тихо.")}</span>`;
   if (atBottom) el.scrollTop = el.scrollHeight;
 }
 function renderClips(){
   const el = $("#clips"); if (!el) return;
-  const src = {voice:"голос", chat:"чат", auto:"авто", ui:"панель", reward:"награда"};
+  const src = {voice:t("голос"), chat:t("чат"), auto:t("авто"), ui:t("панель"), reward:t("награда")};
   el.innerHTML = S.clips.slice().reverse().slice(0, 30).map(c => {
     const r = c.row, link = r.twitch_clip ? `<a href="${esc(r.twitch_clip)}" target="_blank">${esc(r.twitch_clip)}</a>`
       : r.replay_file ? `<span class="hint">${esc(r.replay_file)}</span>` : "";
     return `<div class="clip"><span class="t">${esc((r.time || "").slice(11))}</span>
-      <span class="tag">${r.kind === "clip" ? "клип" : "маркер"} · ${esc(src[r.source] || r.source)}</span>
-      ${r.stream_time ? `<span class="hint">эфир ${esc(r.stream_time)}</span>` : ""}${link}</div>`;
-  }).join("") || `<span class="empty">Клипов пока нет.</span>`;
+      <span class="tag">${r.kind === "clip" ? t("клип") : t("маркер")} · ${esc(src[r.source] || r.source)}</span>
+      ${r.stream_time ? `<span class="hint">${t("эфир")} ${esc(r.stream_time)}</span>` : ""}${link}</div>`;
+  }).join("") || `<span class="empty">${t("Клипов пока нет.")}</span>`;
 }
 function renderLevel(){
   const m = $("#meter"); if (!m) return;
@@ -396,30 +701,29 @@ function renderLevel(){
   base.style.display = L.base == null ? "none" : ""; if (L.base != null) base.style.left = pct(L.base) + "%";
   loud.style.display = L.loud == null ? "none" : ""; if (L.loud != null) loud.style.left = pct(L.loud) + "%";
   $("#lv").textContent = `${L.db.toFixed(1)} dB`;
-  $("#lvbase").textContent = L.base == null ? "норма: слушаю речь…" : `норма ${L.base} · крик от ${L.loud} dB`;
-  $("#lvgate").textContent = L.gate == null ? "" : L.gate ? "гейт открыт" : "гейт закрыт";
+  $("#lvbase").textContent = L.base == null ? t("норма: слушаю речь…") : t("норма {b} · крик от {l} dB", {b: L.base, l: L.loud});
+  $("#lvgate").textContent = L.gate == null ? "" : L.gate ? t("гейт открыт") : t("гейт закрыт");
 }
 
 // ---------- формы настроек ----------
 function fieldHtml([path, label, type, help, opt={}]){
-  if (path === "#") return `<div class="sub">${esc(label)}</div>`;
   const v = get(S.cfg, path), id = "f_" + path.replace(/\./g, "_");
   let input;
   if (type === "bool") input = `<label class="switch"><input type="checkbox" id="${id}" ${v ? "checked" : ""}><span></span></label>`;
   else if (type === "range") input = `<div class="range"><input type="range" id="${id}" min="${opt.min}" max="${opt.max}" step="${opt.step}" value="${v}"><output>${v}</output></div>`;
   else if (type === "number") input = `<input type="number" id="${id}" min="${opt.min ?? ""}" max="${opt.max ?? ""}" step="${opt.step ?? 1}" value="${esc(v)}">`;
   else if (type === "list") input = `<input type="text" id="${id}" value="${esc((v || []).join(", "))}">`;
-  else if (type === "password") input = `<input type="password" id="${id}" placeholder="${S.cfg.obs.has_password ? "задан — оставьте пустым, чтобы не менять" : "не задан"}" autocomplete="off">`;
-  else if (type === "select") input = `<select id="${id}">${opt.options.map(([k, t]) => `<option value="${k}" ${k === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+  else if (type === "password") input = `<input type="password" id="${id}" placeholder="${S.cfg.obs.has_password ? t("задан — оставьте пустым, чтобы не менять") : t("не задан")}" autocomplete="off">`;
+  else if (type === "select") input = `<select id="${id}">${opt.options.map(([k, n]) => `<option value="${k}" ${k === v ? "selected" : ""}>${esc(t(n))}</option>`).join("")}</select>`;
   else if (type === "device") {
     const devs = S.meta.devices || [];
-    const opts = [["", "По умолчанию (Windows)"], ...devs.map(d => [d.name, d.name + (d.default ? " — по умолчанию" : "")])];
-    if (v && !opts.some(o => o[0] === v)) opts.push([v, v + " (сейчас в настройках)"]);
-    input = `<select id="${id}">${opts.map(([k, t]) => `<option value="${esc(k)}" ${k === String(v) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+    const opts = [["", t("По умолчанию (Windows)")], ...devs.map(d => [d.name, d.name + (d.default ? t(" — по умолчанию") : "")])];
+    if (v && !opts.some(o => o[0] === v)) opts.push([v, v + t(" (сейчас в настройках)")]);
+    input = `<select id="${id}">${opts.map(([k, n]) => `<option value="${esc(k)}" ${k === String(v) ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
   }
-  else if (type === "scene" || type === "input") input = `<input type="text" id="${id}" list="dl_${type}" value="${esc(v)}" placeholder="${type === "scene" ? "имя сцены OBS" : "имя источника OBS"}">`;
+  else if (type === "scene" || type === "input") input = `<input type="text" id="${id}" list="dl_${type}" value="${esc(v)}" placeholder="${type === "scene" ? t("имя сцены OBS") : t("имя источника OBS")}">`;
   else input = `<input type="text" id="${id}" value="${esc(v)}">`;
-  return `<div class="field"><label for="${id}">${esc(label)}</label><div>${input}</div>${help ? `<div class="help">${esc(help)}</div>` : ""}</div>`;
+  return `<div class="field"><label for="${id}">${esc(t(label))}</label><div>${input}</div>${help ? `<div class="help">${esc(t(help))}</div>` : ""}</div>`;
 }
 function datalists(){
   return `<datalist id="dl_scene">${(S.meta.scenes || []).map(s => `<option value="${esc(s)}">`).join("")}</datalist>
@@ -446,32 +750,177 @@ function bindFields(schema){
 function settingsTab(tab){
   const schema = SCHEMA[tab];
   let h = datalists();
-  if (tab === "twitch") h += twitchCard();
-  h += `<div class="card">${schema.map(fieldHtml).join("")}`;
+  if (S.meta.obs_error && /cmds|obs/.test(tab)) h += `<div class="warn">${t("OBS не отвечает — списки сцен и источников пустые, имена можно вписать вручную.")}</div>`;
   if (tab === "voice" || tab === "cmds") h += `<div id="vocab"></div>`;
+  // каждая секция схемы («#») — своя карточка; на широком экране они встают в несколько колонок
+  const groups = [];
+  for (const f of schema) {
+    if (f[0] === "#" || !groups.length) groups.push({title: f[0] === "#" ? f[1] : "", fields: []});
+    if (f[0] !== "#") groups.at(-1).fields.push(f);
+  }
+  h += `<div class="cards">`;
+  if (tab === "twitch") h += twitchCard();
+  if (tab === "app") h += langCard() + dataCard();
+  h += groups.map(g => `<div class="card">${g.title ? `<h3>${esc(t(g.title))}</h3>` : ""}${g.fields.map(fieldHtml).join("")}</div>`).join("");
+  if (tab === "app") h += updateCard() + transferCard();
   h += `</div>`;
-  if (S.meta.obs_error && /cmds|obs/.test(tab)) h += `<div class="warn">OBS не отвечает — списки сцен и источников пустые, имена можно вписать вручную.</div>`;
   $("#main").innerHTML = h;
   bindFields(schema); bindAuth(); renderVocab();
+  if (tab === "app") bindAppTab();
 }
 function twitchCard(){
   const tw = S.status.twitch || {};
   if (tw.need_login || S.auth) return authCard();
-  return `<div class="card"><h3>Аккаунт</h3>${tw.ok ? `Вход выполнен: <b>${esc(tw.login)}</b>` : esc(tw.error || "нет входа")}
-    <div style="margin-top:8px"><button class="btn small" id="login">${tw.ok ? "Войти заново" : "Войти в Twitch"}</button></div></div>`;
+  return `<div class="card"><h3>${t("Аккаунт")}</h3>${tw.ok ? t("Вход выполнен: {login}", {login: `<b>${esc(tw.login)}</b>`}) : esc(tw.error || t("нет входа"))}
+    <div style="margin-top:.6rem"><button class="btn small" id="login">${tw.ok ? t("Войти заново") : t("Войти в Twitch")}</button></div></div>`;
+}
+
+// ---------- вкладка «Приложение» ----------
+const PRESET_LANGS = ["ru", "en"];  // для них знаем слова команд по умолчанию
+const modelLabel = m => `${m.lang_text} — ${m.name}${m.size_mb ? ` (${m.size_mb} ${t("МБ")})` : ""}`;
+function currentModel(){ return (S.cfg?.voice.model_path || "").split(/[\\/]/).filter(Boolean).pop() || ""; }
+
+function langCard(){
+  const cur = currentModel(), job = S.model;
+  const models = S.catalog?.models || [], have = new Set(S.catalog?.installed || S.app?.installed || []);
+  const opts = models.length ? models.map(m => `<option value="${esc(m.name)}" ${m.name === cur ? "selected" : ""}>${esc(modelLabel(m))}${have.has(m.name) ? " ✓" : ""}</option>`).join("")
+    : `<option>${esc(cur || "—")}</option>`;
+  return `<div class="card" id="langcard"><h3>${t("Язык")}</h3>
+    <div class="field"><label for="lang_ui">${t("Язык интерфейса")}</label><div><select id="lang_ui">${LANGS.map(([k, n]) =>
+      `<option value="${k}" ${k === (S.cfg.ui.lang || "") ? "selected" : ""}>${esc(t(n))}</option>`).join("")}</select></div>
+      <div class="help">${t("Меняется сразу; сохраните, чтобы запомнить.")}</div></div>
+    <div class="field"><label for="lang_speech">${t("Язык речи")}</label><div><select id="lang_speech" ${models.length ? "" : "disabled"}>${opts}</select></div>
+      <div class="help">${models.length ? t("✓ — уже скачана. Модели берутся с alphacephei.com и лежат в папке данных, в models.") : t("Загружаю список моделей…")}</div></div>
+    <div class="field"><label for="lang_preset">${t("Слова команд для языка")}</label><div><label class="switch"><input type="checkbox" id="lang_preset" checked><span></span></label></div>
+      <div class="help" id="lang_preset_help"></div></div>
+    <div class="row" style="margin-top:.4rem"><button class="btn primary" id="lang_go"></button><span class="hint grow" id="lang_state"></span></div>
+    <div class="progress" id="lang_prog" style="margin-top:.6rem;${job && !job.done && !job.error ? "" : "display:none"}"><i style="width:${Math.round((job?.progress || 0) * 100)}%"></i></div>
+  </div>`;
+}
+function dataCard(){
+  return `<div class="card" id="datacard"><h3>${t("Папка данных")}</h3>
+    <div class="hint">${t("Настройки, токен Twitch, модели речи, счётчик смертей, лог и свои оверлеи.")}</div>
+    <div class="row" style="margin-top:.6rem">
+      <input id="datapath" class="inp grow" placeholder="D:\\StreamButler">
+      <button class="btn" id="datamove">${t("Перенести")}</button></div>
+    <div class="hint" id="datainfo" style="margin-top:.45rem"></div>
+    <div class="btns" style="margin-top:.7rem">
+      <button class="btn small" data-open="data">${t("Открыть папку")}</button>
+      <button class="btn small" data-open="log">${t("Открыть лог")}</button>
+      <button class="btn small" data-open="markers">${t("Таблица моментов")}</button>
+      <button class="btn small" data-open="models">${t("Модели речи")}</button></div></div>`;
+}
+function updateCard(){
+  const u = S.status.update || S.app?.update || {};
+  let state = t("Ещё не проверяли.");
+  if (u.error) state = t("Не удалось проверить: {e}", {e: esc(u.error)});
+  else if (u.none) state = t("Релизов на GitHub пока нет.");
+  else if (u.newer) state = t("Вышла новая версия {v}", {v: esc(u.latest)}) + ` — <a href="${esc(u.url)}" target="_blank">${t("Скачать на GitHub")}</a>`;
+  else if (u.latest) state = t("Установлена последняя версия.");
+  return `<div class="card"><h3>${t("Обновления")}</h3>
+    <div>${t("Версия программы:")} <b>${esc(S.app?.version || u.current || "")}</b></div>
+    <div class="hint" id="upd_state" style="margin-top:.35rem">${state}</div>
+    <div class="btns" style="margin-top:.7rem"><button class="btn small" id="upd_check">${t("Проверить сейчас")}</button></div></div>`;
+}
+function transferCard(){
+  return `<div class="card"><h3>${t("Перенос настроек")}</h3>
+    <div class="hint">${t("Файл со всеми настройками, чтобы перенести их на другой ПК. Пароля OBS и входа в Twitch в нём нет.")}</div>
+    <div class="btns" style="margin-top:.7rem">
+      <button class="btn small" id="cfg_export">${t("Сохранить в файл")}</button>
+      <button class="btn small" id="cfg_import">${t("Загрузить из файла")}</button>
+      <input type="file" id="cfg_file" accept=".toml,text/plain" hidden></div></div>`;
+}
+function updateLangControls(){
+  const sel = $("#lang_speech"); if (!sel) return;
+  const m = (S.catalog?.models || []).find(x => x.name === sel.value);
+  const have = new Set(S.catalog?.installed || []), cur = currentModel(), job = S.model;
+  const go = $("#lang_go"), pre = $("#lang_preset"), state = $("#lang_state");
+  const known = m && PRESET_LANGS.includes(m.lang.split("-")[0]);
+  pre.disabled = !known; if (!known) pre.checked = false;
+  $("#lang_preset_help").textContent = known
+    ? t("Подставить стандартные слова этого языка: активатор, клип, маркер, повтор и т.д. Сцены останутся как есть.")
+    : t("Для этого языка стандартных слов нет — впишите свои на вкладках «Голос» и «Команды».");
+  const busy = job && !job.done && !job.error;
+  go.disabled = !m || busy || (m.name === cur && have.has(m.name));
+  go.textContent = !m ? "—" : m.name === cur && have.has(m.name) ? t("Используется") : have.has(m.name) ? t("Включить") : t("Скачать и включить");
+  state.textContent = busy ? t("Скачиваю {name}: {p}%", {name: job.name, p: Math.round((job.progress || 0) * 100)})
+    : job?.error ? t("Ошибка: {e}", {e: job.error}) : "";
+}
+async function bindAppTab(){
+  // язык интерфейса — сразу, без перезапуска
+  $("#lang_ui").onchange = e => { S.cfg.ui.lang = e.target.value; dirty(); resolveLang(); render(); };
+  $("#lang_speech").onchange = updateLangControls;
+  $("#lang_go").onclick = async () => {
+    const m = (S.catalog?.models || []).find(x => x.name === $("#lang_speech").value); if (!m) return;
+    if (Object.keys(diff(S.orig, S.cfg)).length) return toast(t("Сначала сохраните изменения"));
+    const preset = $("#lang_preset").checked, have = (S.catalog?.installed || []).includes(m.name);
+    try {
+      if (have) { await api("/api/models/use", {name:m.name, lang:m.lang, preset}); toast(t("Распознавание переключено, программа перезапускается…")); }
+      else { await api("/api/models/download", {name:m.name, use:true}); S.model = {name:m.name, progress:0}; S.modelPreset = preset; }
+    } catch(e){ toast(t("Не получилось: ") + e.message); }
+    updateLangControls();
+  };
+  $("#main").querySelectorAll("[data-open]").forEach(b => b.onclick = async () => {
+    try { await api("/api/open", {what:b.dataset.open}); } catch(e){ toast(e.message); } });
+  $("#upd_check").onclick = async () => {
+    $("#upd_check").disabled = true;
+    try { await api("/api/update/check", {}); } catch(e){ toast(e.message); }
+    render();
+  };
+  $("#cfg_export").onclick = async () => {
+    try { const r = await api("/api/config/export", {}); toast(t("Сохранено: {p}", {p: r.path})); } catch(e){ toast(e.message); } };
+  $("#cfg_import").onclick = () => $("#cfg_file").click();
+  $("#cfg_file").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    if (!confirm(t("Заменить все настройки содержимым {f}? Текущие сохранятся в config.toml.bak.", {f: f.name}))) return;
+    try { await api("/api/config/import", {text: await f.text()}); toast(t("Настройки загружены, программа перезапускается…"));
+      setTimeout(async () => { await loadConfig(); resolveLang(); render(); }, 1500); }
+    catch(err){ toast(t("Не получилось: ") + err.message); }
+  };
+  bindDataCard();
+  updateLangControls();
+  try {
+    if (!S.catalog) { S.catalog = await api("/api/models"); if (S.tab === "app") render(); }
+    S.app = await api("/api/app");
+  } catch(e){}
+}
+async function bindDataCard(){
+  let loc = {};
+  try { loc = await api("/api/data-location"); } catch(e){ return; }
+  const inp = $("#datapath"); if (!inp) return;
+  inp.value = loc.path;
+  $("#datainfo").textContent = t("Сейчас: {p}. По умолчанию: {d}", {p: loc.path, d: loc.default});
+  $("#datamove").onclick = async () => {
+    const path = inp.value.trim();
+    if (!path || path === loc.path) return toast(t("Укажите новую папку"));
+    if (!confirm(t("Перенести все данные в {p}? Программа остановится на время переноса.", {p: path}))) return;
+    $("#datamove").disabled = true; $("#datainfo").textContent = t("Переношу…");
+    try { const r = await api("/api/data-location", {path}); toast(t("Данные перенесены"));
+      $("#datainfo").textContent = t("Сейчас: {p}", {p: r.path}); }
+    catch(e){ toast(t("Не получилось: ") + e.message); $("#datainfo").textContent = e.message; }
+    $("#datamove").disabled = false;
+  };
+}
+function onModelEvent(m){
+  S.model = m;
+  if (m.done) { toast(t("Модель {name} скачана", {name: m.name})); S.catalog = null; }
+  if (m.error) toast(t("Модель не скачалась: {e}", {e: m.error}));
+  const bar = $("#lang_prog");
+  if (bar) { bar.style.display = m.done || m.error ? "none" : ""; bar.firstElementChild.style.width = Math.round((m.progress || 0) * 100) + "%"; }
+  if (S.tab === "app" && (m.done || m.error)) render(); else updateLangControls();
 }
 
 // ---------- сцены ----------
 function scenesTab(){
   const rows = Object.entries(S.cfg.scenes || {});
   const ww = S.cfg.voice.wake_word ? S.cfg.voice.wake_word + " " : "";
-  $("#main").innerHTML = datalists() + `<div class="card"><h3>Смена сцен голосом</h3>
-    <table class="tbl"><thead><tr><th>Слово</th><th>Сцена OBS</th><th></th></tr></thead><tbody>` +
+  $("#main").innerHTML = datalists() + `<div class="card narrow"><h3>${t("Смена сцен голосом")}</h3>
+    <table class="tbl"><thead><tr><th>${t("Слово")}</th><th>${t("Сцена OBS")}</th><th></th></tr></thead><tbody>` +
     rows.map(([w, s], i) => `<tr><td><input data-i="${i}" data-k="w" value="${esc(w)}"></td>
       <td><input data-i="${i}" data-k="s" list="dl_scene" value="${esc(s)}"></td>
       <td><button class="btn small danger" data-del="${i}">✕</button></td></tr>`).join("") +
-    `</tbody></table><div class="btns" style="margin-top:10px"><button class="btn small" id="addscene">+ Добавить</button></div>
-    <div class="hint" style="margin-top:8px">Команда: «${esc(ww)}слово». Слово должно быть в словаре модели — проверка ниже.</div><div id="vocab"></div></div>`;
+    `</tbody></table><div class="btns" style="margin-top:.7rem"><button class="btn small" id="addscene">${t("+ Добавить")}</button></div>
+    <div class="hint" style="margin-top:.6rem">${t("Команда: «{ww}слово». Слово должно быть в словаре модели — проверка ниже.", {ww: esc(ww)})}</div><div id="vocab"></div></div>`;
   const writeBack = () => {
     const out = {};
     $("#main").querySelectorAll("tbody tr").forEach(tr => {
@@ -486,10 +935,9 @@ function scenesTab(){
     S.cfg.scenes = Object.fromEntries(e); dirty(); scenesTab(); checkVocab();
   });
   $("#addscene").onclick = () => {
-    const e = Object.entries(S.cfg.scenes || {}); e.push(["", ""]);
     // временная строка с пустым словом живёт только в таблице
     $("#main").querySelector("tbody").insertAdjacentHTML("beforeend",
-      `<tr><td><input data-k="w" placeholder="слово"></td><td><input data-k="s" list="dl_scene" placeholder="сцена"></td><td></td></tr>`);
+      `<tr><td><input data-k="w" placeholder="${t("слово")}"></td><td><input data-k="s" list="dl_scene" placeholder="${t("сцена")}"></td><td></td></tr>`);
     $("#main").querySelectorAll("tbody tr:last-child input").forEach(el => el.addEventListener("input", writeBack));
   };
   renderVocab();
@@ -498,31 +946,32 @@ function scenesTab(){
 // ---------- награды ----------
 function rewardsTab(){
   const rows = S.cfg.rewards || [];
-  const tgtHint = {shake:"источник", scene:"сцена", filter:"источник:фильтр", source:"источник", sound:"путь к .wav", clip:"—", marker:"—"};
+  const tgtHint = {shake:t("источник"), scene:t("сцена"), filter:t("источник:фильтр"), source:t("источник"), sound:t("путь к .wav"), clip:"—", marker:"—"};
+  const ACT = actions();
   $("#main").innerHTML = datalists() + `<datalist id="dl_any">${[...(S.meta.inputs||[]), ...(S.meta.scenes||[])].map(s => `<option value="${esc(s)}">`).join("")}</datalist>
-    <div class="card"><h3>Звук при покупке награды</h3>
-      <div class="field"><label for="ra_on">Играть звук</label><div><label class="switch"><input type="checkbox" id="ra_on" ${S.cfg.reward_alert?.enabled ? "checked" : ""}><span></span></label></div>
-        <div class="help">Чтобы вы слышали, что зритель что-то купил. Звук идёт в устройство вывода Windows: если OBS захватывает «Звук рабочего стола» с него же, его услышат и зрители.</div></div>
-      <div class="field"><label for="ra_file">Свой звук (.wav)</label><div style="display:flex;gap:8px"><input type="text" id="ra_file" value="${esc(S.cfg.reward_alert?.sound_file || "")}" placeholder="пусто — встроенная 8-битная «монетка»"><button class="btn small" id="ra_test">▶ Послушать</button></div></div>
+    <div class="card"><h3>${t("Звук при покупке награды")}</h3>
+      <div class="field"><label for="ra_on">${t("Играть звук")}</label><div><label class="switch"><input type="checkbox" id="ra_on" ${S.cfg.reward_alert?.enabled ? "checked" : ""}><span></span></label></div>
+        <div class="help">${t("Чтобы вы слышали, что зритель что-то купил. Звук идёт в устройство вывода Windows: если OBS захватывает «Звук рабочего стола» с него же, его услышат и зрители.")}</div></div>
+      <div class="field"><label for="ra_file">${t("Свой звук (.wav)")}</label><div class="row"><input type="text" class="grow" id="ra_file" value="${esc(S.cfg.reward_alert?.sound_file || "")}" placeholder="${t("пусто — встроенная 8-битная «монетка»")}"><button class="btn small" id="ra_test">${t("▶ Послушать")}</button></div></div>
     </div>
-    <div class="card"><h3>Награды за баллы канала</h3>
-    <div class="hint" style="margin-bottom:10px">Сработает, когда зритель купит награду с таким же названием. «Создать на Twitch» сам заведёт на канале награды, которых там ещё нет (нужно сначала сохранить таблицу).</div>
-    <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Название награды</th><th>Действие</th><th>Цель</th><th>Сек.</th><th>Цена</th><th>Кулдаун, с</th><th></th></tr></thead><tbody>` +
+    <div class="card"><h3>${t("Награды за баллы канала")}</h3>
+    <div class="hint" style="margin-bottom:.7rem">${t("Сработает, когда зритель купит награду с таким же названием. «Создать на Twitch» сам заведёт на канале награды, которых там ещё нет (нужно сначала сохранить таблицу).")}</div>
+    <div class="scroll-x"><table class="tbl" style="min-width:46rem"><thead><tr><th>${t("Название награды")}</th><th>${t("Действие")}</th><th>${t("Цель")}</th><th>${t("Сек.")}</th><th>${t("Цена")}</th><th>${t("Кулдаун, с")}</th><th></th></tr></thead><tbody>` +
     rows.map((r, i) => { const cam = (r.action || "").startsWith("cam_"); return `<tr>
       <td><input data-i="${i}" data-k="title" value="${esc(r.title)}"></td>
-      <td><select data-i="${i}" data-k="action">${ACTIONS.map(([k, t]) => `<option value="${k}" ${k === r.action ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></td>
-      <td><input data-i="${i}" data-k="target" list="dl_any" value="${esc(r.target)}" ${cam ? "disabled" : ""} placeholder="${cam ? "камера сама" : esc(tgtHint[r.action] || "")}"></td>
-      <td style="width:64px"><input data-i="${i}" data-k="seconds" type="number" min="0" max="600" value="${esc(r.seconds ?? 0)}"></td>
-      <td style="width:76px"><input data-i="${i}" data-k="cost" type="number" min="1" value="${esc(r.cost ?? 100)}"></td>
-      <td style="width:76px"><input data-i="${i}" data-k="cooldown" type="number" min="0" value="${esc(r.cooldown ?? 0)}"></td>
-      <td style="white-space:nowrap"><button class="btn small" data-test="${i}" title="Проверить сейчас">▶</button>
+      <td><select data-i="${i}" data-k="action">${ACT.map(([k, n]) => `<option value="${k}" ${k === r.action ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></td>
+      <td><input data-i="${i}" data-k="target" list="dl_any" value="${esc(r.target)}" ${cam ? "disabled" : ""} placeholder="${cam ? t("камера сама") : esc(tgtHint[r.action] || "")}"></td>
+      <td style="width:4.8rem"><input data-i="${i}" data-k="seconds" type="number" min="0" max="600" value="${esc(r.seconds ?? 0)}"></td>
+      <td style="width:5.6rem"><input data-i="${i}" data-k="cost" type="number" min="1" value="${esc(r.cost ?? 100)}"></td>
+      <td style="width:5.6rem"><input data-i="${i}" data-k="cooldown" type="number" min="0" value="${esc(r.cooldown ?? 0)}"></td>
+      <td style="white-space:nowrap"><button class="btn small" data-test="${i}" title="${t("Проверить сейчас")}">▶</button>
         <button class="btn small danger" data-del="${i}">✕</button></td></tr>`; }).join("") +
-    `</tbody></table></div><div class="btns" style="margin-top:10px">
-      <button class="btn small" id="addrw">+ Добавить награду</button>
-      <button class="btn small" id="addcam">+ Набор эффектов камеры</button>
-      <button class="btn small primary" id="syncrw">Создать на Twitch</button></div>
-    <div class="hint" style="margin-top:8px">Эффекты камеры сами находят камеру в сцене эфира и после эффекта возвращают её на место; несколько наград подряд идут по очереди. Цена и кулдаун нужны только для «Создать на Twitch» — у существующих наград они меняются на Twitch.</div></div>
-    ${!(S.status.twitch || {}).ok ? `<div class="warn">Нужен вход в Twitch, иначе награды не придут.</div>` : ""}`;
+    `</tbody></table></div><div class="btns" style="margin-top:.7rem">
+      <button class="btn small" id="addrw">${t("+ Добавить награду")}</button>
+      <button class="btn small" id="addcam">${t("+ Набор эффектов камеры")}</button>
+      <button class="btn small primary" id="syncrw">${t("Создать на Twitch")}</button></div>
+    <div class="hint" style="margin-top:.6rem">${t("Эффекты камеры сами находят камеру в сцене эфира и после эффекта возвращают её на место; несколько наград подряд идут по очереди. Цена и кулдаун нужны только для «Создать на Twitch» — у существующих наград они меняются на Twitch.")}</div></div>
+    ${!(S.status.twitch || {}).ok ? `<div class="warn">${t("Нужен вход в Twitch, иначе награды не придут.")}</div>` : ""}`;
   $("#main").querySelectorAll("tbody [data-k]").forEach(el => el.addEventListener("input", () => {
     const r = S.cfg.rewards[+el.dataset.i], k = el.dataset.k;
     r[k] = ["seconds", "cost", "cooldown"].includes(k) ? +el.value : el.value; dirty();
@@ -535,18 +984,18 @@ function rewardsTab(){
   $("#addcam").onclick = () => {
     const have = new Set((S.cfg.rewards || []).map(r => r.action));
     let n = 0;
-    for (const [k, t, sec, cost, cd] of CAM_FX) {
+    for (const [k, name, sec, cost, cd] of CAM_FX) {
       if (have.has("cam_" + k)) continue;
-      (S.cfg.rewards ||= []).push({title:t, action:"cam_" + k, target:"", seconds:sec, cost, cooldown:cd}); n++;
+      (S.cfg.rewards ||= []).push({title:t(name), action:"cam_" + k, target:"", seconds:sec, cost, cooldown:cd}); n++;
     }
-    toast(n ? `Добавлено эффектов: ${n}. Сохраните, потом «Создать на Twitch».` : "Все эффекты уже в таблице");
+    toast(n ? t("Добавлено эффектов: {n}. Сохраните, потом «Создать на Twitch».", {n}) : t("Все эффекты уже в таблице"));
     dirty(); rewardsTab();
   };
   $("#syncrw").onclick = async () => {
-    if (Object.keys(diff(S.orig, S.cfg)).length) { toast("Сначала сохраните изменения"); return; }
+    if (Object.keys(diff(S.orig, S.cfg)).length) { toast(t("Сначала сохраните изменения")); return; }
     try { const r = await api("/api/twitch/rewards/sync", {});
-      toast(`Создано: ${r.created.length}, уже были: ${r.skipped.length}${r.failed.length ? ", ошибки: " + r.failed.join("; ") : ""}`); }
-    catch(e){ toast("Не получилось: " + e.message); }
+      toast(t("Создано: {c}, уже были: {s}", {c: r.created.length, s: r.skipped.length}) + (r.failed.length ? t(", ошибки: ") + r.failed.join("; ") : "")); }
+    catch(e){ toast(t("Не получилось: ") + e.message); }
   };
   $("#main").querySelectorAll("[data-del]").forEach(b => b.onclick = () => { S.cfg.rewards.splice(+b.dataset.del, 1); dirty(); rewardsTab(); });
   $("#main").querySelectorAll("[data-test]").forEach(b => b.onclick = () => act("reward_test", {value:S.cfg.rewards[+b.dataset.test]}));
@@ -568,7 +1017,7 @@ async function checkVocab(){
 }
 function renderVocab(){
   const el = $("#vocab"); if (!el) return;
-  el.innerHTML = S.vocab.length ? `<div class="warn">Модель распознавания не знает слов: <b>${S.vocab.map(esc).join(", ")}</b>. Их она не услышит — выберите другие.</div>` : "";
+  el.innerHTML = S.vocab.length ? `<div class="warn">${t("Модель распознавания не знает слов: {w}. Их она не услышит — выберите другие.", {w: `<b>${S.vocab.map(esc).join(", ")}</b>`})}</div>` : "";
 }
 
 // ---------- сохранение ----------
@@ -585,19 +1034,19 @@ function diff(a, b){
 function dirty(){ $("#savebar").classList.toggle("show", Object.keys(diff(S.orig, S.cfg)).length > 0); }
 $("#save").onclick = async () => {
   const changes = diff(S.orig, S.cfg);
-  try { await api("/api/config", changes); toast("Сохранено, программа перезапускается…");
+  try { await api("/api/config", changes); toast(t("Сохранено, программа перезапускается…"));
     await loadConfig(); dirty(); }
-  catch(e){ toast("Не сохранилось: " + e.message); }
+  catch(e){ toast(t("Не сохранилось: ") + e.message); }
 };
-$("#revert").onclick = () => { S.cfg = clone(S.orig); dirty(); render(); };
+$("#revert").onclick = () => { S.cfg = clone(S.orig); dirty(); resolveLang(); render(); };
 
 // ---------- навигация ----------
 function render(){
   pills();
-  $("#nav").innerHTML = TABS.map(([k, t]) => `<button class="${k === S.tab ? "on" : ""}" data-tab="${k}">${t}</button>`).join("");
+  $("#nav").innerHTML = TABS.map(([k, n]) => `<button class="${k === S.tab ? "on" : ""}" data-tab="${k}">${esc(t(n))}</button>`).join("");
   $("#nav").querySelectorAll("button").forEach(b => b.onclick = () => { S.tab = b.dataset.tab;
     try { localStorage.setItem("tab", S.tab); } catch(e){} render(); if (S.tab !== "dash") loadMeta(); });
-  if (!S.cfg) { $("#main").innerHTML = `<div class="empty">Загрузка…</div>`; return; }
+  if (!S.cfg) { $("#main").innerHTML = `<div class="empty">${t("Загрузка…")}</div>`; return; }
   if (S.tab === "dash") dash();
   else if (S.tab === "scenes") scenesTab();
   else if (S.tab === "rewards") rewardsTab();
@@ -606,7 +1055,7 @@ function render(){
 async function loadConfig(){ S.orig = await api("/api/config"); S.cfg = clone(S.orig); }
 async function loadMeta(){
   try { S.meta = await api("/api/meta");
-    if (S.tab !== "dash" && !document.activeElement?.matches("input,select")) render(); } catch(e){}
+    if (S.tab !== "dash" && S.tab !== "app" && !document.activeElement?.matches("input,select")) render(); } catch(e){}
 }
 
 // ---------- связь ----------
@@ -632,21 +1081,23 @@ function connect(){
       S.level = m; renderLevel();
     } else if (m.type === "clip") {
       S.clips.push(m); renderClips();
+    } else if (m.type === "model") {
+      onModelEvent(m);
     } else if (m.type === "auth") {
-      S.auth = m.done ? null : m; if (m.done) toast("Вход в Twitch выполнен");
+      S.auth = m.done ? null : m; if (m.done) toast(t("Вход в Twitch выполнен"));
       if (S.tab === "dash" || S.tab === "twitch") render();
     } else if (m.type === "raid") {
-      toast(`Рейд от ${m.name}: ${m.viewers} зрителей!`);
+      toast(t("Рейд от {name}: {n} зрителей!", {name: m.name, n: m.viewers}));
     }
   };
 }
 
 (async () => {
   try { S.tab = localStorage.getItem("tab") || "dash"; } catch(e){}
-  if (!TABS.some(t => t[0] === S.tab)) S.tab = "dash";
-  render(); connect();
-  try { await loadConfig(); render(); loadMeta(); checkVocab(); }
-  catch(e){ $("#main").innerHTML = `<div class="banner"><b>Не удалось загрузить настройки</b>${esc(e.message)}</div>`; }
+  if (!TABS.some(x => x[0] === S.tab)) S.tab = "dash";
+  resolveLang(); render(); connect();
+  try { await loadConfig(); resolveLang(); render(); loadMeta(); checkVocab(); }
+  catch(e){ $("#main").innerHTML = `<div class="banner"><b>${t("Не удалось загрузить настройки")}</b>${esc(e.message)}</div>`; }
 })();
 </script>
 </body>

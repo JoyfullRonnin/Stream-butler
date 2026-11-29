@@ -33,18 +33,19 @@ python -m pip install --upgrade pip >nul
 pip install -r requirements.txt
 if errorlevel 1 ( pause & exit /b 1 )
 
-if not exist models\vosk-model-small-ru-0.22 (
+rem Данные программы (настройки, токен Twitch, модели речи) живут в папке
+rem пользователя, а не рядом с исходниками.
+set "HOME_DIR=%APPDATA%\StreamButler"
+if not exist "%HOME_DIR%\models" mkdir "%HOME_DIR%\models"
+if not exist "%HOME_DIR%\models\vosk-model-small-ru-0.22" if not exist models\vosk-model-small-ru-0.22 (
   echo Скачиваю русскую модель распознавания речи ^(~45 МБ^)...
-  if not exist models mkdir models
-  powershell -NoProfile -Command "Invoke-WebRequest https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip -OutFile models\ru.zip; Expand-Archive models\ru.zip -DestinationPath models -Force; Remove-Item models\ru.zip"
+  powershell -NoProfile -Command "Invoke-WebRequest https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip -OutFile '%HOME_DIR%\models\ru.zip'; Expand-Archive '%HOME_DIR%\models\ru.zip' -DestinationPath '%HOME_DIR%\models' -Force; Remove-Item '%HOME_DIR%\models\ru.zip'"
 )
 
-if not exist config.toml copy config.example.toml config.toml >nul
+if not exist "%HOME_DIR%\config.toml" if not exist config.toml copy config.example.toml "%HOME_DIR%\config.toml" >nul
 
 echo.
-echo Готово! Дальше:
-echo   1. Поправь config.toml ^(пароль OBS, client_id Twitch^)
-echo   2. run.bat --test-mic   - проверить микрофон
-echo   3. run.bat --auth       - войти в Twitch
-echo   4. run.bat              - запуск
+echo Готово! Настройки лежат в %HOME_DIR%. Дальше:
+echo   1. run.bat               - запуск, остальное настраивается в панели
+echo   2. run.bat --test-mic    - проверить микрофон
 pause

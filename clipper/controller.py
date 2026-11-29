@@ -20,6 +20,10 @@ class Controller:
         self._restart = asyncio.Event()
         self._login_task: asyncio.Task | None = None
         self.stopped = asyncio.Event()
+        self._move: tuple[str, asyncio.Future] | None = None
+        self._http = None
+        self.update: dict = {}
+        self._model_task: asyncio.Task | None = None
 
     # --- управление из панели ----------------------------------------------
     def restart(self) -> None:
@@ -29,6 +33,69 @@ class Controller:
         save_config(self.config_path, changes)
         print("[ui] настройки сохранены, перезапускаю")
         self.restart()
+
+    async def relocate(self, path: str) -> str:
+        """Перенести папку данных: остановить программу, перенести файлы,
+        запустить снова уже из новой папки."""
+        if self._move:
+            raise RuntimeError("перенос уже идёт")
+        fut = asyncio.get_running_loop().create_future()
+        self._move = (path, fut)
+        self.restart()
+        return await fut
+
+    # --- сеть: обновления и модели речи -----------------------------------
+    def http(self):
+        if self._http is None:
+            import httpx
+            from . import __version__
+            self._http = httpx.AsyncClient(headers={"User-Agent": f"StreamButler/{__version__}"})
+        return self._http
+
+    async def check_updates(self) -> dict:
+        from .updates import check
+        self.update = await check(self.http())
+        self.bus.set_status("update", **self.update)
+        if self.update.get("newer"):
+            print(f"[обновление] доступна версия {self.update['latest']}: {self.update['url']}")
+        return self.update
+
+    def download_model(self, model: dict, use: bool) -> bool:
+        """Скачать модель в фоне; прогресс идёт в панель событием model.
+        use=True: после загрузки сразу переключить распознавание на неё."""
+        if self._model_task and not self._model_task.done():
+            return False
+        self._model_task = asyncio.create_task(self._download_model(model, use))
+        return True
+
+    async def _download_model(self, model: dict, use: bool) -> None:
+        from .models import download
+        name = model["name"]
+        pub = lambda **kw: self.bus.publish("model", name=name, **kw)
+        pub(progress=0.0)
+        print(f"[модели] скачиваю {name} (~{model.get('size_mb') or '?'} МБ)")
+        try:
+            await download(self.http(), model, lambda p: pub(progress=p))
+        except Exception as e:
+            print(f"[модели] не скачалась {name}: {e}")
+            pub(error=str(e)[:300])
+            return
+        print(f"[модели] {name} установлена")
+        pub(done=True)
+        if use:
+            self.use_model(name, model.get("lang", ""), preset=True)
+
+    def use_model(self, name: str, lang: str, preset: bool) -> None:
+        """Переключить распознавание на модель; preset — подставить слова
+        команд по умолчанию для её языка (если они известны)."""
+        from .models import MODELS_DIR, preset_for
+        changes: dict = {"voice": {"model_path": (MODELS_DIR / name).as_posix(), "language": lang}}
+        pr = preset_for(lang) if preset else None
+        if pr:
+            changes["voice"].update({k: pr[k] for k in ("wake_word", "clip_words", "marker_words", "grammar")})
+            for sect in ("replay", "mute", "hide", "deaths"):
+                changes[sect] = {"word": pr[sect]}
+        self.save(changes)
 
     def twitch_login(self) -> bool:
         """Запускает вход в Twitch в фоне; код появится в панели."""
@@ -72,12 +139,16 @@ class Controller:
         if serve_ui:
             from .ui.server import start_server
             runner = await start_server(self, self.cfg["ui"]["host"], self.cfg["ui"]["port"])
+        if self.cfg["ui"].get("check_updates"):
+            asyncio.create_task(self.check_updates())
         try:
             while True:
                 await self._run_app_once()
         finally:
             if runner:
                 await runner.cleanup()
+            if self._http is not None:
+                await self._http.aclose()
             self.stopped.set()
 
     async def _run_app_once(self) -> None:
@@ -88,6 +159,7 @@ class Controller:
         except Exception as e:
             self._fail(e)
             await self._restart.wait()
+            await self._do_move()
             return
         self.bus.set_status("app", running=True, error="")
         task = asyncio.create_task(self.app.run())
@@ -111,6 +183,21 @@ class Controller:
         wait_restart.cancel()
         self.bus.set_status("app", running=False)
         await asyncio.sleep(0.3)  # дать микрофону и сокетам закрыться
+        await self._do_move()
+
+    async def _do_move(self) -> None:
+        if not self._move:
+            return
+        path, fut = self._move
+        self._move = None
+        from .paths import relocate
+        try:
+            new = await asyncio.to_thread(relocate, path)
+            print(f"[данные] папка данных теперь {new}")
+            fut.set_result(str(new))
+        except Exception as e:
+            print(f"[данные] перенести не удалось: {e}")
+            fut.set_exception(e)
 
     def _fail(self, exc: BaseException) -> None:
         print(f"[ошибка] программа остановилась: {exc}")

@@ -18,7 +18,9 @@ DEFAULTS: dict = {
         "record_chapters": True,
     },
     "twitch": {
-        "client_id": "",
+        # публичное приложение Twitch (Device Code Flow, без секрета):
+        # пользователю не нужно регистрировать своё
+        "client_id": "9vy2ah10oc9ckunppwdkhs2gyghbfs",
         "channel": "",
         "create_markers": True,
         # куда идут клипы по команде (голос, !clip): twitch / obs / both
@@ -36,6 +38,7 @@ DEFAULTS: dict = {
     "voice": {
         "enabled": True,
         "model_path": "models/vosk-model-small-ru-0.22",
+        "language": "ru",  # язык модели (для слов команд по умолчанию)
         "device": "",
         "gain_db": 0,  # программное усиление микрофона (только для скрипта, не для OBS)
         # шумовой гейт перед распознаванием: глушит паузы между фразами
@@ -138,7 +141,10 @@ DEFAULTS: dict = {
         "enabled": True, "shoutout": True, "sound_file": "",
         "chat_message": "{name}, спасибо за рейд! Всем {viewers} зрителям привет!",
     },
-    "ui": {"host": "127.0.0.1", "port": 8765, "open_browser": False, "window": True},
+    # lang: язык панели (ru / en, пусто = как в Windows); check_updates: искать
+    # новую версию на GitHub при запуске
+    "ui": {"host": "127.0.0.1", "port": 8765, "open_browser": False, "window": True,
+           "lang": "", "check_updates": True},
 }
 DEFAULTS["chat"].update({
     # клип от зрителей: столько разных людей должны написать !clip за N секунд
@@ -228,6 +234,11 @@ def _apply(doc, changes: dict, defaults: dict | None) -> None:
             doc[key] = _coerce(value, d)
 
 
+def _example_config() -> Path:
+    from .paths import resource_root
+    return resource_root() / "config.example.toml"
+
+
 def save_config(path: str | Path, changes: dict) -> None:
     """Записывает изменения из панели в config.toml, сохраняя комментарии
     и порядок строк. Новые ключи дописываются в конец своего раздела."""
@@ -235,11 +246,44 @@ def save_config(path: str | Path, changes: dict) -> None:
     p = Path(path)
     if p.exists():
         text = p.read_text("utf-8")
-    elif Path("config.example.toml").exists():
-        text = Path("config.example.toml").read_text("utf-8")
+    elif (_example := _example_config()).exists():
+        text = _example.read_text("utf-8")
     else:
         text = ""
     doc = tomlkit.parse(text)
     _apply(doc, changes, DEFAULTS)
     tomllib.loads(tomlkit.dumps(doc))  # проверка: файл останется читаемым
+    p.write_text(tomlkit.dumps(doc), "utf-8")
+
+
+# --- перенос настроек на другой ПК ------------------------------------------
+def export_config(path: str | Path) -> str:
+    """Текст config.toml без пароля OBS (токен Twitch лежит отдельно и сюда
+    не попадает)."""
+    import tomlkit
+    p = Path(path)
+    doc = tomlkit.parse(p.read_text("utf-8") if p.exists() else "")
+    obs = doc.get("obs")
+    if obs is not None and "password" in obs:
+        del obs["password"]
+    return tomlkit.dumps(doc)
+
+
+def import_config(path: str | Path, text: str) -> None:
+    """Заменяет config.toml присланным текстом. Старый файл сохраняется как
+    config.toml.bak, пароль OBS остаётся прежним, если в файле его нет."""
+    import tomlkit
+    data = tomllib.loads(text)  # бросит ошибку, если файл битый
+    if not isinstance(data, dict) or not any(k in DEFAULTS for k in data):
+        raise ValueError("это не файл настроек Stream Butler")
+    p = Path(path)
+    doc = tomlkit.parse(text)
+    if p.exists():
+        old = tomllib.loads(p.read_text("utf-8"))
+        pwd = old.get("obs", {}).get("password", "")
+        if pwd and not data.get("obs", {}).get("password"):
+            if "obs" not in doc:
+                doc["obs"] = tomlkit.table()
+            doc["obs"]["password"] = pwd
+        p.with_name(p.name + ".bak").write_text(p.read_text("utf-8"), "utf-8")
     p.write_text(tomlkit.dumps(doc), "utf-8")

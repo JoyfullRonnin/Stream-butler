@@ -8,3 +8,6 @@ markers.csv
 deaths.json
 camfx_restore.json
 clipper.log
+build/
+dist/
+packaging/icon.png

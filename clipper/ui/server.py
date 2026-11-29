@@ -8,15 +8,19 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from aiohttp import WSMsgType, web
 
+from ..paths import personal_overlays  # noqa: E402
+
 if TYPE_CHECKING:
     from ..controller import Controller
 
 HERE = Path(__file__).parent
+BUILTIN_OVERLAYS = ("replay", "cover", "deaths")
 
 
 def public_config(cfg: dict) -> dict:
@@ -39,8 +43,26 @@ def clean_changes(changes: dict) -> dict:
     return changes
 
 
+def same_origin(request) -> bool:
+    """POST только со страниц самой панели. Иначе любой сайт в браузере мог бы
+    отправить запрос на 127.0.0.1 и поменять настройки. Браузер всегда
+    ставит Origin на POST; у запросов не из браузера его нет."""
+    origin = request.headers.get("Origin")
+    if origin is None:
+        return True
+    host = request.host  # 127.0.0.1:8765 или localhost:8765
+    return origin in (f"http://{host}", f"https://{host}")
+
+
+@web.middleware
+async def origin_guard(request, handler):
+    if request.method != "GET" and not same_origin(request):
+        return web.json_response({"ok": False, "error": "чужой источник запроса"}, status=403)
+    return await handler(request)
+
+
 def make_app(ctl: Controller) -> web.Application:
-    app = web.Application()
+    app = web.Application(middlewares=[origin_guard])
     routes = web.RouteTableDef()
 
     @routes.get("/")
@@ -49,11 +71,17 @@ def make_app(ctl: Controller) -> web.Application:
 
     @routes.get("/overlay/{name}")
     async def overlay(request):
-        """Оверлеи для браузерных источников OBS: /overlay/brb, /overlay/deaths."""
+        """Оверлеи для браузерных источников OBS: /overlay/cover, /overlay/deaths.
+        Сначала ищем в личной папке пользователя (свои оверлеи или замена
+        встроенных), потом среди встроенных."""
         name = request.match_info["name"]
-        path = HERE.parent / "overlays" / f"{name}.html"
-        if name not in ("brb", "deaths", "replay", "cover", "watch", "game") or not path.exists():
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
             raise web.HTTPNotFound()
+        path = personal_overlays() / f"{name}.html"
+        if not path.exists():
+            path = HERE.parent / "overlays" / f"{name}.html"
+            if name not in BUILTIN_OVERLAYS or not path.exists():
+                raise web.HTTPNotFound()
         return web.FileResponse(path, headers={"Cache-Control": "no-store"})
 
     @routes.get("/ws")
@@ -126,6 +154,111 @@ def make_app(ctl: Controller) -> web.Application:
         except Exception as e:
             return web.json_response({"ok": False, "error": str(e)}, status=400)
         return web.json_response({"ok": True, **res})
+
+    @routes.get("/api/data-location")
+    async def data_location(request):
+        from ..paths import config_root, data_home
+        return web.json_response({"path": str(data_home()), "default": str(config_root())})
+
+    @routes.post("/api/data-location")
+    async def data_location_set(request):
+        path = str((await request.json()).get("path", "")).strip()
+        if not path:
+            return web.json_response({"ok": False, "error": "укажи папку"}, status=400)
+        try:
+            new = await ctl.relocate(path)
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=400)
+        return web.json_response({"ok": True, "path": new})
+
+    # --- вкладка «Приложение» ----------------------------------------------
+    @routes.get("/api/app")
+    async def app_info(request):
+        from .. import __version__
+        from ..models import installed
+        from ..paths import config_root, data_home
+        return web.json_response({
+            "version": __version__, "data_dir": str(data_home()), "default_dir": str(config_root()),
+            "installed": await asyncio.to_thread(installed), "update": ctl.update,
+            "model_path": ctl.cfg["voice"]["model_path"],
+        })
+
+    @routes.get("/api/models")
+    async def models_list(request):
+        from ..models import fetch_catalog, installed
+        if not getattr(ctl, "_catalog", None):
+            ctl._catalog = await fetch_catalog(ctl.http())
+        return web.json_response({"models": ctl._catalog,
+                                  "installed": await asyncio.to_thread(installed)})
+
+    @routes.post("/api/models/download")
+    async def models_download(request):
+        from ..models import fetch_catalog
+        data = await request.json()
+        catalog = getattr(ctl, "_catalog", None) or await fetch_catalog(ctl.http())
+        model = next((m for m in catalog if m["name"] == data.get("name")), None)
+        if not model:
+            return web.json_response({"ok": False, "error": "нет такой модели"}, status=400)
+        if not ctl.download_model(model, bool(data.get("use"))):
+            return web.json_response({"ok": False, "error": "уже идёт загрузка"}, status=409)
+        return web.json_response({"ok": True})
+
+    @routes.post("/api/models/use")
+    async def models_use(request):
+        from ..models import installed
+        data = await request.json()
+        name = str(data.get("name", ""))
+        if name not in await asyncio.to_thread(installed):
+            return web.json_response({"ok": False, "error": "модель не скачана"}, status=400)
+        ctl.use_model(name, str(data.get("lang", "")), bool(data.get("preset")))
+        return web.json_response({"ok": True})
+
+    @routes.post("/api/update/check")
+    async def update_check(request):
+        return web.json_response({"ok": True, **(await ctl.check_updates())})
+
+    @routes.post("/api/open")
+    async def open_path(request):
+        """Открыть в Проводнике папку данных, лог или таблицу моментов."""
+        import os
+        from ..paths import LOG_FILE, data_home
+        what = (await request.json()).get("what")
+        home = data_home()
+        target = {"data": home, "models": home / "models", "log": home / LOG_FILE,
+                  "markers": home / ctl.cfg["output"]["log_file"]}.get(what)
+        if target is None:
+            return web.json_response({"ok": False, "error": "неизвестно, что открыть"}, status=400)
+        if not target.exists():
+            return web.json_response({"ok": False, "error": f"{target} пока нет"}, status=404)
+        await asyncio.to_thread(os.startfile, str(target))
+        return web.json_response({"ok": True})
+
+    @routes.post("/api/config/export")
+    async def config_export(request):
+        """Сохранить настройки (без пароля OBS) в папку «Загрузки» и показать файл."""
+        import subprocess
+        import time
+        from ..config import export_config
+        text = await asyncio.to_thread(export_config, ctl.config_path)
+        folder = Path.home() / "Downloads"
+        if not folder.is_dir():
+            folder = Path.home()
+        out = folder / f"StreamButler-settings-{time.strftime('%Y%m%d-%H%M')}.toml"
+        out.write_text(text, "utf-8")
+        subprocess.Popen(["explorer", "/select,", str(out)])
+        return web.json_response({"ok": True, "path": str(out)})
+
+    @routes.post("/api/config/import")
+    async def config_import(request):
+        from ..config import import_config
+        text = str((await request.json()).get("text", ""))
+        try:
+            await asyncio.to_thread(import_config, ctl.config_path, text)
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=400)
+        print("[ui] настройки загружены из файла, перезапускаю")
+        ctl.restart()
+        return web.json_response({"ok": True})
 
     @routes.get("/api/meta")
     async def meta(request):

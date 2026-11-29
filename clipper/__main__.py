@@ -8,17 +8,16 @@ import time
 WINDOWLESS = False  # запущено через pythonw.exe, консоли нет
 
 
-LOG_FILE = "clipper.log"
 
 
 def _redirect_output_if_windowless() -> bool:
-    """Запуск через pythonw.exe (без консоли): stdout и stderr там None,
-    поэтому пишем лог в файл рядом с программой. True — консоли нет."""
+    """Запуск без консоли (pythonw.exe или собранный .exe): stdout и stderr
+    там None, поэтому пишем лог в файл в папке пользователя. True — консоли нет."""
     if sys.stdout is not None and sys.stderr is not None:
         return False
-    from pathlib import Path
-    log = open(Path(__file__).resolve().parent.parent / LOG_FILE, "w",
-               encoding="utf-8", buffering=1)
+    from .paths import LOG_FILE, data_home
+    data_home().mkdir(parents=True, exist_ok=True)
+    log = open(data_home() / LOG_FILE, "w", encoding="utf-8", buffering=1)
     sys.stdout = sys.stderr = log
     return True
 
@@ -27,18 +26,28 @@ def _alert(text: str) -> None:
     """Сообщение об ошибке, когда консоли нет и print никто не увидит."""
     try:
         import ctypes
-        ctypes.windll.user32.MessageBoxW(None, text, "Stream Clipper", 0x10)
+        ctypes.windll.user32.MessageBoxW(None, text, "Stream Butler", 0x10)
     except Exception:
         pass
 
 
 def main() -> None:
     global WINDOWLESS
+    if len(sys.argv) > 2 and sys.argv[1] == "--vocab-check":
+        # служебный режим для проверки словаря (см. audio.missing_words):
+        # у собранного .exe нет python -c, поэтому он вызывает сам себя
+        from .audio import vocab_check
+        vocab_check(sys.argv[2])
+        return
     WINDOWLESS = _redirect_output_if_windowless()
     try:
         sys.stdout.reconfigure(encoding="utf-8")
     except Exception:
         pass
+    from .paths import enter_home
+    home, moved = enter_home()
+    if moved:
+        print(f"[данные] перенёс в {home}: {', '.join(moved)}")
 
     ap = argparse.ArgumentParser(prog="clipper", description="Авто-клипы и маркеры для стрима")
     ap.add_argument("--config", default="config.toml")
@@ -117,7 +126,8 @@ def _run_with_ui(config_path: str, cfg: dict, window: bool) -> None:
         return
     try:
         import webview
-        webview.create_window("Stream Clipper", url, width=1040, height=860,
+        w, h = _window_size(webview)
+        webview.create_window("Stream Butler", url, width=w, height=h,
                               min_size=(380, 520), background_color="#18171C")
         webview.start()
     except Exception as e:
@@ -133,6 +143,19 @@ def _run_with_ui(config_path: str, cfg: dict, window: bool) -> None:
         loop.call_soon_threadsafe(task.cancel)
         th.join(timeout=5)
     print("Выход.")
+
+
+def _window_size(webview) -> tuple[int, int]:
+    """Окно на большую часть экрана: на Full HD панель сразу открывается
+    с боковым меню, на маленьком ноутбуке — не вылезает за край."""
+    try:
+        sc = webview.screens[0]
+        sw, sh = int(sc.width), int(sc.height)
+    except Exception:
+        return 1040, 860
+    w = max(900, min(int(sw * 0.72), 1800))
+    h = max(640, min(int(sh * 0.82), 1200))
+    return min(w, sw), min(h, sh - 40)
 
 
 def _wait_http(url: str, seconds: float, state: dict) -> bool:
