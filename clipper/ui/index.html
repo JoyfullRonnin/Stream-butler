@@ -140,6 +140,24 @@ main{max-width:min(100%, 72rem);margin:0 auto;padding:var(--gap) var(--gap) 6rem
 .row{display:flex;gap:.55rem;flex-wrap:wrap;align-items:center}
 .row > .grow{flex:1;min-width:12rem}
 
+/* ---------- ИИ-помощник ---------- */
+.ai{display:grid;gap:0 var(--gap);grid-template-columns:minmax(0,1fr);align-items:start}
+@container main (min-width: 62rem){ .ai{grid-template-columns:minmax(0,2fr) minmax(18rem,1fr)} }
+.ai-head{display:flex;align-items:center;gap:.6rem;margin-bottom:.7rem}
+.ai-head h3{margin:0;margin-right:auto}
+.chat{display:flex;flex-direction:column;gap:.55rem;height:clamp(18rem, 58vh, 42rem);overflow-y:auto;padding:.2rem .1rem .6rem;overscroll-behavior:contain}
+.msg{max-width:min(88%, 46rem);padding:.55rem .8rem;border-radius:.8rem;white-space:pre-wrap;word-break:break-word;line-height:1.45}
+.msg.user{align-self:flex-end;background:var(--selected);border:1px solid var(--info-line);border-bottom-right-radius:.25rem}
+.msg.assistant{align-self:flex-start;background:var(--panel2);border:1px solid var(--line);border-bottom-left-radius:.25rem}
+.msg.tool{align-self:flex-start;padding:.1rem .3rem;font-size:.85rem;color:var(--muted)}
+.msg.tool.fail{color:var(--bad)}
+.msg.note{align-self:center;font-size:.8rem;color:var(--muted);padding:.1rem}
+.msg.error{align-self:stretch;max-width:none;background:var(--danger-bg);border:1px solid var(--danger-line);font-size:.9rem}
+.msg.wait{align-self:flex-start;color:var(--muted);font-size:.9rem;padding:.2rem .3rem}
+.chat-empty{margin:auto 0;display:flex;flex-direction:column;gap:.6rem;align-items:flex-start;padding:.5rem}
+.compose{display:flex;gap:.55rem;align-items:flex-end;margin-top:.6rem;border-top:1px solid var(--line);padding-top:.7rem}
+.compose textarea{flex:1;resize:none;min-height:2.6rem;max-height:10rem;background:var(--bg);border:1px solid var(--line);border-radius:.6rem;padding:.55rem .7rem;line-height:1.4}
+
 /* ---------- нижняя панель и уведомления ---------- */
 .savebar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--savebar-bg);border-top:1px solid var(--accent);padding:.7rem var(--gap);display:none;justify-content:flex-end;align-items:center;gap:.7rem;flex-wrap:wrap}
 .savebar.show{display:flex}
@@ -477,6 +495,53 @@ const I18N = {en: {
 "Stream Butler настроен. Всё можно поменять на вкладках панели, а мастер запустить заново на вкладке «Приложение».":"Stream Butler is set up. You can change anything on the panel tabs and run the wizard again from the App tab.",
 "Скажите «{x}» — и клип уйдёт на Twitch, а ссылка в чат.":"Say “{x}” and the clip goes to Twitch with the link posted in chat.",
 "Окно можно закрепить в OBS: «Вид → Доки → Пользовательские док-панели браузера», адрес {u}.":"You can dock the panel in OBS: Docks → Custom Browser Docks, address {u}.",
+"Помощник":"Assistant",
+"Смотрю состояние программы":"Checking the app status",
+"Читаю настройки":"Reading settings",
+"Смотрю сцены и источники OBS":"Looking at OBS scenes and sources",
+"Проверяю, знает ли модель речи слова":"Checking words against the speech model",
+"Меняю голосовые команды":"Changing voice commands",
+"Привязываю слова к сценам":"Linking words to scenes",
+"Смотрю эффекты камеры":"Looking at camera effects",
+"Создаю награды с эффектами камеры":"Creating camera effect rewards",
+"Меняю настройки":"Changing settings",
+"Смотрю модели распознавания речи":"Looking at speech models",
+"Меняю язык распознавания":"Switching the speech language",
+"Выполняю действие":"Running an action",
+"Что сейчас настроено?":"What is set up right now?",
+"Поставь кодовое слово «бот»":"Set the wake word to “bot”",
+"Сделай голосовые команды для моих сцен":"Make voice commands for my scenes",
+"Создай награды с эффектами камеры по 100 баллов":"Create camera effect rewards for 100 points each",
+"Сначала выберите модель в карточке «Модель»: Claude по ключу API или локальную через Ollama.":"First pick a model in the Model card: Claude with an API key, or a local one through Ollama.",
+"Новый разговор":"New conversation",
+"Напишите, что настроить…":"Tell it what to set up…",
+"Сообщение помощнику":"Message to the assistant",
+"Отправить":"Send",
+"Попросите что-нибудь настроить. Помощник видит сцены OBS и микрофоны, проверяет слова команд и сразу меняет настройки.":"Ask it to set something up. The assistant sees your OBS scenes and microphones, checks command words and changes settings right away.",
+"Думаю…":"Thinking…",
+"Помощник изменил настройки. Сохраните или отмените свои правки, чтобы увидеть их.":"The assistant changed settings. Save or discard your own edits to see them.",
+"Новый разговор: сменилась модель":"New conversation: the model changed",
+"Модель":"Model",
+"Чем думает помощник":"Assistant model",
+"Claude (ключ API Anthropic)":"Claude (Anthropic API key)",
+"Локальная модель (Ollama)":"Local model (Ollama)",
+"Ключ API":"API key",
+"ключ сохранён":"key saved",
+"Ключ создаётся на console.anthropic.com в разделе API Keys. Запросы оплачиваются с вашего счёта Anthropic; ключ хранится только в файле настроек на этом ПК.":"Create a key at console.anthropic.com under API Keys. Requests are billed to your Anthropic account; the key is stored only in the settings file on this PC.",
+"Получить ключ":"Get a key",
+"Модель Claude":"Claude model",
+"Opus умнее всех, Haiku дешевле всех и быстрее.":"Opus is the smartest; Haiku is the cheapest and fastest.",
+"Адрес Ollama":"Ollama address",
+"Модель Ollama":"Ollama model",
+"нет скачанных моделей":"no models downloaded",
+"Обновить список":"Refresh list",
+"Бесплатно и без интернета, но нужна сама Ollama (ollama.com) и модель, которая умеет вызывать инструменты, например: ollama pull qwen3. Маленькие модели часто ошибаются в настройках.":"Free and offline, but you need Ollama itself (ollama.com) and a model that can call tools, for example: ollama pull qwen3. Small models often get settings wrong.",
+"Сохранить":"Save",
+"Удалить ключ":"Remove key",
+"Настройки помощника сохранены":"Assistant settings saved",
+"Удалить ключ API из настроек?":"Remove the API key from settings?",
+"Спрашиваю Ollama…":"Asking Ollama…",
+"В Ollama нет моделей: скачайте, например, ollama pull qwen3":"Ollama has no models: download one, for example ollama pull qwen3",
 }};
 
 "use strict";
@@ -537,7 +602,7 @@ async function act(kind, extra={}){
 const TABS = [
   ["dash","Пульт"], ["voice","Голос"], ["scenes","Сцены"], ["cmds","Команды"],
   ["twitch","Twitch"], ["chat","Чат"], ["rewards","Награды"], ["auto","Авто-клипы"], ["obs","OBS"],
-  ["app","Приложение"],
+  ["ai","Помощник"], ["app","Приложение"],
 ];
 const TARGETS = [["twitch","Клип на Twitch"],["obs","Файл через OBS"],["both","И то, и другое"]];
 // эффекты камеры: ключ, название, длительность (с), цена в баллах, кулдаун (с)
@@ -1488,6 +1553,163 @@ $("#save").onclick = async () => {
 };
 $("#revert").onclick = () => { S.cfg = clone(S.orig); dirty(); resolveLang(); render(); };
 
+// ---------- вкладка «Помощник» (ИИ-чат) ----------
+const AI_TOOLS = {get_status:"Смотрю состояние программы", get_settings:"Читаю настройки", list_obs:"Смотрю сцены и источники OBS",
+  check_words:"Проверяю, знает ли модель речи слова", set_voice_commands:"Меняю голосовые команды", set_scene_words:"Привязываю слова к сценам",
+  list_camera_effects:"Смотрю эффекты камеры", setup_camera_rewards:"Создаю награды с эффектами камеры", update_settings:"Меняю настройки",
+  speech_models:"Смотрю модели распознавания речи", set_speech_language:"Меняю язык распознавания", run_action:"Выполняю действие"};
+const AI_EXAMPLES = ["Что сейчас настроено?", "Поставь кодовое слово «бот»", "Сделай голосовые команды для моих сцен",
+  "Создай награды с эффектами камеры по 100 баллов"];
+// заметка сервера в разговоре (переводится через t(e.text)): "Новый разговор: сменилась модель"
+const AI_NEED_MODEL ="Сначала выберите модель в карточке «Модель»: Claude по ключу API или локальную через Ollama.";
+S.ai = {log: [], busy: false, step: "", draft: "", settings: null, models: [], ollama: [], loaded: false};
+
+async function aiLoad(){
+  try { const r = await api("/api/assistant");
+    Object.assign(S.ai, {log: r.log, models: r.models, settings: r.settings, loaded: true});
+    if (!S.ai.busy) S.ai.busy = r.busy;
+  } catch(e){ toast(t("Не получилось: ") + e.message); return; }
+  if (S.tab === "ai") aiTab();
+}
+const aiReady = () => { const s = S.ai.settings || {};
+  return s.provider === "ollama" ? !!s.ollama_model : !!s.has_api_key; };
+
+function aiTab(){
+  if (!S.ai.loaded) { $("#main").innerHTML = `<div class="empty">${t("Загрузка…")}</div>`; aiLoad(); return; }
+  $("#main").innerHTML = `<div class="ai">
+    <div class="card"><div class="ai-head"><h3>${t("Помощник")}</h3>
+      <button class="btn small" id="ai_reset">${t("Новый разговор")}</button></div>
+      <div class="chat" id="ai_chat" aria-live="polite"></div>
+      <div class="compose"><textarea id="ai_in" rows="1" placeholder="${esc(t("Напишите, что настроить…"))}" aria-label="${esc(t("Сообщение помощнику"))}"></textarea>
+        <button class="btn primary" id="ai_send">${t("Отправить")}</button></div></div>
+    ${aiSettingsCard()}</div>`;
+  const inp = $("#ai_in");
+  inp.value = S.ai.draft;
+  // поле растёт под текст; пустое — в одну строку (иначе высоту раздувает перенос подсказки)
+  const grow = () => { inp.style.height = ""; if (inp.value) inp.style.height = inp.scrollHeight + 2 + "px"; };
+  inp.oninput = () => { S.ai.draft = inp.value; grow(); };
+  inp.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); aiSend(); } };
+  grow();
+  $("#ai_send").onclick = () => aiSend();
+  $("#ai_reset").onclick = async () => {
+    try { await api("/api/assistant/reset", {}); S.ai.log = []; renderAiChat(); }
+    catch(e){ toast(t("Не получилось: ") + e.message); }
+  };
+  bindAiSettings(); renderAiChat();
+  if (aiReady()) inp.focus();
+}
+
+function aiText(s){ return esc(s).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>"); }
+function renderAiChat(){
+  const box = $("#ai_chat"); if (!box) return;
+  let h = "";
+  if (!S.ai.log.length && !S.ai.busy) {
+    h = `<div class="chat-empty"><div class="hint">${aiReady()
+      ? t("Попросите что-нибудь настроить. Помощник видит сцены OBS и микрофоны, проверяет слова команд и сразу меняет настройки.")
+      : t(AI_NEED_MODEL)}</div>
+      ${aiReady() ? `<div class="btns">${AI_EXAMPLES.map(x => `<button class="btn small" data-ex="${esc(t(x))}">${esc(t(x))}</button>`).join("")}</div>` : ""}</div>`;
+  }
+  for (const e of S.ai.log) {
+    if (e.role === "tool") h += `<div class="msg tool ${e.ok ? "" : "fail"}">${e.ok ? "✓" : "✗"} ${esc(t(AI_TOOLS[e.text] || e.text))}</div>`;
+    else if (e.role === "note") h += `<div class="msg note">${esc(t(e.text))}</div>`;
+    else h += `<div class="msg ${e.role}">${e.role === "assistant" ? aiText(e.text) : esc(e.text)}</div>`;
+  }
+  if (S.ai.busy) h += `<div class="msg wait">${S.ai.step ? esc(t(AI_TOOLS[S.ai.step] || S.ai.step)) + "…" : t("Думаю…")}</div>`;
+  box.innerHTML = h;
+  box.scrollTop = box.scrollHeight;
+  box.querySelectorAll("[data-ex]").forEach(b => b.onclick = () => aiSend(b.dataset.ex));
+  const send = $("#ai_send"); if (send) send.disabled = S.ai.busy || !aiReady();
+  const reset = $("#ai_reset"); if (reset) reset.disabled = S.ai.busy || !S.ai.log.length;
+}
+
+async function aiSend(text){
+  const inp = $("#ai_in");
+  text = (text ?? inp?.value ?? "").trim();
+  if (!text || S.ai.busy) return;
+  if (!aiReady()) { toast(t(AI_NEED_MODEL)); return; }
+  S.ai.busy = true; S.ai.step = ""; S.ai.draft = "";
+  if (inp) { inp.value = ""; inp.style.height = ""; }
+  S.ai.log.push({role: "user", text, local: true});
+  renderAiChat();
+  let changed = false;
+  try { const r = await api("/api/assistant/chat", {text}); changed = r.changed; }
+  catch(e){ /* ошибку сервер уже записал в разговор */ }
+  S.ai.busy = false; S.ai.step = "";
+  try { S.ai.log = (await api("/api/assistant")).log; } catch(e){}
+  renderAiChat();
+  if (changed) {
+    if (Object.keys(diff(S.orig, S.cfg)).length) toast(t("Помощник изменил настройки. Сохраните или отмените свои правки, чтобы увидеть их."));
+    else { await loadConfig().catch(() => {}); loadMeta(); }
+  }
+  $("#ai_in")?.focus();
+}
+function onAiEvent(m){
+  if (m.reset) S.ai.log = [];
+  if (m.entry) {
+    // своё сообщение уже показано сразу после отправки
+    const mine = S.ai.log.findIndex(x => x.local && x.text === m.entry.text);
+    if (m.entry.role === "user" && mine >= 0) S.ai.log[mine] = m.entry; else S.ai.log.push(m.entry);
+  }
+  if (m.step !== undefined) S.ai.step = m.step;
+  if (S.tab === "ai") renderAiChat();
+}
+
+function aiSettingsCard(){
+  const s = S.ai.settings || {}, ollama = s.provider === "ollama";
+  const om = [...new Set([...(S.ai.ollama || []), s.ollama_model].filter(Boolean))];
+  return `<div class="card" id="ai_set"><h3>${t("Модель")}</h3>
+    <div class="field"><label for="ai_provider">${t("Чем думает помощник")}</label><div><select id="ai_provider">
+      <option value="anthropic" ${ollama ? "" : "selected"}>${t("Claude (ключ API Anthropic)")}</option>
+      <option value="ollama" ${ollama ? "selected" : ""}>${t("Локальная модель (Ollama)")}</option></select></div></div>
+    <div id="ai_anth" ${ollama ? "hidden" : ""}>
+      <div class="field"><label for="ai_key">${t("Ключ API")}</label><div><input type="password" id="ai_key" autocomplete="off"
+        placeholder="${esc(s.has_api_key ? t("ключ сохранён") : "sk-ant-…")}"></div>
+        <div class="help">${t("Ключ создаётся на console.anthropic.com в разделе API Keys. Запросы оплачиваются с вашего счёта Anthropic; ключ хранится только в файле настроек на этом ПК.")}
+          <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">${t("Получить ключ")}</a></div></div>
+      <div class="field"><label for="ai_model">${t("Модель Claude")}</label><div><select id="ai_model">${(S.ai.models || []).map(([id, name]) =>
+        `<option value="${esc(id)}" ${id === s.model ? "selected" : ""}>${esc(name)}</option>`).join("")}</select></div>
+        <div class="help">${t("Opus умнее всех, Haiku дешевле всех и быстрее.")}</div></div></div>
+    <div id="ai_oll" ${ollama ? "" : "hidden"}>
+      <div class="field"><label for="ai_ourl">${t("Адрес Ollama")}</label><div><input type="text" id="ai_ourl" value="${esc(s.ollama_url || "")}"></div></div>
+      <div class="field"><label for="ai_omodel">${t("Модель Ollama")}</label><div class="row"><select id="ai_omodel" class="inp grow">
+        ${om.length ? om.map(n => `<option ${n === s.ollama_model ? "selected" : ""}>${esc(n)}</option>`).join("") : `<option value="">${t("нет скачанных моделей")}</option>`}</select>
+        <button class="btn small" id="ai_orefresh">${t("Обновить список")}</button></div>
+        <div class="help">${t("Бесплатно и без интернета, но нужна сама Ollama (ollama.com) и модель, которая умеет вызывать инструменты, например: ollama pull qwen3. Маленькие модели часто ошибаются в настройках.")}</div></div></div>
+    <div class="row" style="margin-top:.6rem"><button class="btn primary small" id="ai_save">${t("Сохранить")}</button>
+      ${s.has_api_key && !ollama ? `<button class="btn small danger" id="ai_forget">${t("Удалить ключ")}</button>` : ""}
+      <span class="hint grow" id="ai_set_state"></span></div></div>`;
+}
+function bindAiSettings(){
+  const prov = $("#ai_provider");
+  prov.onchange = () => { $("#ai_anth").hidden = prov.value === "ollama"; $("#ai_oll").hidden = prov.value !== "ollama";
+    if ($("#ai_forget")) $("#ai_forget").hidden = prov.value === "ollama";
+    if (prov.value === "ollama" && !S.ai.ollama.length) aiOllamaList(); };
+  $("#ai_orefresh").onclick = () => aiOllamaList();
+  const save = async (extra = {}) => {
+    const body = {provider: prov.value, model: $("#ai_model").value, ollama_url: $("#ai_ourl").value,
+      ollama_model: $("#ai_omodel").value, api_key: $("#ai_key").value.trim(), ...extra};
+    try { await api("/api/assistant/settings", body); $("#ai_key").value = "";
+      S.ai.settings = (await api("/api/assistant")).settings;
+      // настройки помощника сохранены отдельно: панель не должна считать их несохранённой правкой
+      if (S.orig?.assistant) { const pub = {...S.ai.settings, api_key: ""};
+        S.orig.assistant = clone(pub); S.cfg.assistant = clone(pub); }
+      aiTab(); toast(t("Настройки помощника сохранены"));
+    } catch(e){ $("#ai_set_state").textContent = t("Не получилось: ") + e.message; }
+  };
+  $("#ai_save").onclick = () => save();
+  const forget = $("#ai_forget");
+  if (forget) forget.onclick = () => { if (confirm(t("Удалить ключ API из настроек?"))) save({api_key: "", clear_key: true}); };
+}
+async function aiOllamaList(){
+  const st = $("#ai_set_state"); if (st) st.textContent = t("Спрашиваю Ollama…");
+  try { S.ai.ollama = (await api("/api/assistant/ollama-models", {url: $("#ai_ourl").value})).models;
+    const sel = $("#ai_omodel"), cur = sel.value;
+    sel.innerHTML = S.ai.ollama.length ? S.ai.ollama.map(n => `<option ${n === cur ? "selected" : ""}>${esc(n)}</option>`).join("")
+      : `<option value="">${t("нет скачанных моделей")}</option>`;
+    if (st) st.textContent = S.ai.ollama.length ? "" : t("В Ollama нет моделей: скачайте, например, ollama pull qwen3");
+  } catch(e){ if (st) st.textContent = e.message; }
+}
+
 // ---------- навигация ----------
 function render(){
   pills();
@@ -1498,6 +1720,7 @@ function render(){
   if (S.tab === "dash") dash();
   else if (S.tab === "scenes") scenesTab();
   else if (S.tab === "rewards") rewardsTab();
+  else if (S.tab === "ai") aiTab();
   else settingsTab(S.tab);
 }
 async function loadConfig(){ S.orig = await api("/api/config"); S.cfg = clone(S.orig); }
@@ -1543,6 +1766,8 @@ function connect(){
       S.auth = m.done ? null : m; if (m.done) toast(t("Вход в Twitch выполнен"));
       if (S.tab === "dash" || S.tab === "twitch") render();
       if (W.on && WSTEPS[W.step] === "twitch") wizRender();
+    } else if (m.type === "assistant") {
+      onAiEvent(m);
     } else if (m.type === "raid") {
       toast(t("Рейд от {name}: {n} зрителей!", {name: m.name, n: m.viewers}));
     }

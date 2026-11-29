@@ -27,6 +27,7 @@ class Controller:
         self._update_task: asyncio.Task | None = None
         # как закрыть программу целиком (окно или фоновый режим); задаёт __main__
         self.request_exit = None
+        self.assistant = None  # ИИ-помощник панели, создаётся при первом обращении
 
     # --- управление из панели ----------------------------------------------
     def restart(self) -> None:

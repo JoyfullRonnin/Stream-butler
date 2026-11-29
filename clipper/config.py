@@ -147,6 +147,10 @@ DEFAULTS: dict = {
            "lang": "", "check_updates": True,
            # мастер первой настройки пройден (в старых конфигах ключа нет — значит пройден)
            "setup_done": False},
+    # ИИ-помощник в панели: provider = anthropic (ключ API пользователя) или
+    # ollama (локальная модель). Ключ хранится только здесь и в панель не отдаётся
+    "assistant": {"provider": "anthropic", "api_key": "", "model": "claude-opus-5-5",
+                  "ollama_url": "http://127.0.0.1:11434", "ollama_model": ""},
 }
 DEFAULTS["chat"].update({
     # клип от зрителей: столько разных людей должны написать !clip за N секунд
@@ -262,20 +266,24 @@ def save_config(path: str | Path, changes: dict) -> None:
 
 # --- перенос настроек на другой ПК ------------------------------------------
 def export_config(path: str | Path) -> str:
-    """Текст config.toml без пароля OBS (токен Twitch лежит отдельно и сюда
-    не попадает)."""
+    """Текст config.toml без пароля OBS и ключа API помощника (токен Twitch
+    лежит отдельно и сюда не попадает)."""
     import tomlkit
     p = Path(path)
     doc = tomlkit.parse(p.read_text("utf-8") if p.exists() else "")
     obs = doc.get("obs")
     if obs is not None and "password" in obs:
         del obs["password"]
+    ai = doc.get("assistant")
+    if ai is not None and "api_key" in ai:
+        del ai["api_key"]
     return tomlkit.dumps(doc)
 
 
 def import_config(path: str | Path, text: str) -> None:
     """Заменяет config.toml присланным текстом. Старый файл сохраняется как
-    config.toml.bak, пароль OBS остаётся прежним, если в файле его нет."""
+    config.toml.bak, пароль OBS и ключ API помощника остаются прежними, если
+    в файле их нет."""
     import tomlkit
     data = tomllib.loads(text)  # бросит ошибку, если файл битый
     if not isinstance(data, dict) or not any(k in DEFAULTS for k in data):
@@ -289,6 +297,11 @@ def import_config(path: str | Path, text: str) -> None:
             if "obs" not in doc:
                 doc["obs"] = tomlkit.table()
             doc["obs"]["password"] = pwd
+        key = old.get("assistant", {}).get("api_key", "")
+        if key and not data.get("assistant", {}).get("api_key"):
+            if "assistant" not in doc:
+                doc["assistant"] = tomlkit.table()
+            doc["assistant"]["api_key"] = key
         p.with_name(p.name + ".bak").write_text(p.read_text("utf-8"), "utf-8")
     p.write_text(tomlkit.dumps(doc), "utf-8")
 

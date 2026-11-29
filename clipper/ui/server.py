@@ -25,22 +25,28 @@ BUILTIN_OVERLAYS = ("replay", "cover", "deaths")
 
 
 def public_config(cfg: dict) -> dict:
-    """Конфиг для панели: без пароля OBS (только признак, что он задан)."""
+    """Конфиг для панели и MCP: без пароля OBS и ключа API помощника (только
+    признак, что они заданы)."""
     out = copy.deepcopy(cfg)
     out["obs"]["has_password"] = bool(out["obs"].get("password"))
     out["obs"]["password"] = ""
+    ai = out.get("assistant")
+    if isinstance(ai, dict):
+        ai["has_api_key"] = bool(ai.get("api_key"))
+        ai["api_key"] = ""
     return out
 
 
 def clean_changes(changes: dict) -> dict:
-    """Пустой пароль из панели значит «не менять»."""
-    obs = changes.get("obs")
-    if isinstance(obs, dict):
-        obs.pop("has_password", None)
-        if not obs.get("password"):
-            obs.pop("password", None)
-        if not obs:
-            changes.pop("obs")
+    """Пустой пароль (и ключ API помощника) из панели значит «не менять»."""
+    for section, secret, flag in (("obs", "password", "has_password"), ("assistant", "api_key", "has_api_key")):
+        part = changes.get(section)
+        if isinstance(part, dict):
+            part.pop(flag, None)
+            if not part.get(secret):
+                part.pop(secret, None)
+            if not part:
+                changes.pop(section)
     return changes
 
 
@@ -243,6 +249,74 @@ def make_app(ctl: Controller) -> web.Application:
         except Exception as e:
             return web.json_response({"ok": False, "error": str(e)}, status=400)
         return web.json_response({"ok": True, "paths": written})
+
+    # --- ИИ-помощник в панели ------------------------------------------------
+    def assistant():
+        from ..assistant import Assistant
+        if ctl.assistant is None:
+            ctl.assistant = Assistant(ctl.cfg["ui"]["port"], lambda **kw: ctl.bus.publish("assistant", **kw))
+        return ctl.assistant
+
+    def assistant_settings() -> dict:
+        from ..config import load_config
+        return load_config(ctl.config_path)["assistant"]
+
+    @routes.get("/api/assistant")
+    async def assistant_state(request):
+        from ..assistant import ANTHROPIC_MODELS
+        a, s = assistant(), assistant_settings()
+        pub = {k: v for k, v in s.items() if k != "api_key"}
+        return web.json_response({"log": a.log, "busy": a.busy, "models": ANTHROPIC_MODELS,
+                                  "settings": {**pub, "has_api_key": bool(s.get("api_key"))}})
+
+    @routes.post("/api/assistant/settings")
+    async def assistant_settings_set(request):
+        """Настройки помощника сохраняются без перезапуска программы."""
+        from ..config import save_config
+        data = await request.json()
+        changes = {k: str(data[k]).strip() for k in ("provider", "model", "ollama_url", "ollama_model") if k in data}
+        if changes.get("provider", "anthropic") not in ("anthropic", "ollama"):
+            return web.json_response({"ok": False, "error": "неизвестный провайдер"}, status=400)
+        if data.get("api_key"):
+            changes["api_key"] = str(data["api_key"]).strip()
+        if data.get("clear_key"):
+            changes["api_key"] = ""
+        try:
+            save_config(ctl.config_path, {"assistant": changes})
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=400)
+        return web.json_response({"ok": True})
+
+    @routes.post("/api/assistant/chat")
+    async def assistant_chat(request):
+        from ..assistant import AssistantError, Busy
+        text = str((await request.json()).get("text", ""))
+        try:
+            r = await asyncio.to_thread(assistant().chat, assistant_settings(), text)
+        except Busy:
+            return web.json_response({"ok": False, "error": "помощник ещё отвечает на прошлое сообщение"}, status=409)
+        except AssistantError as e:
+            return web.json_response({"ok": False, "error": str(e), "log": assistant().log}, status=400)
+        except Exception as e:
+            return web.json_response({"ok": False, "error": f"{type(e).__name__}: {e}", "log": assistant().log}, status=500)
+        return web.json_response({"ok": True, **r, "log": assistant().log})
+
+    @routes.post("/api/assistant/reset")
+    async def assistant_reset(request):
+        a = assistant()
+        if a.busy:
+            return web.json_response({"ok": False, "error": "помощник ещё отвечает"}, status=409)
+        a.reset()
+        return web.json_response({"ok": True})
+
+    @routes.post("/api/assistant/ollama-models")
+    async def assistant_ollama(request):
+        from ..assistant import AssistantError, ollama_models
+        url = str((await request.json()).get("url", "")).strip()
+        try:
+            return web.json_response({"ok": True, "models": await asyncio.to_thread(ollama_models, url)})
+        except AssistantError as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=400)
 
     @routes.post("/api/update/check")
     async def update_check(request):

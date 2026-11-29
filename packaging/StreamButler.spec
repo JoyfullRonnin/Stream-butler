@@ -21,7 +21,7 @@ a = Analysis(
     pathex=[str(ROOT)],
     binaries=binaries,
     datas=datas,
-    hiddenimports=hiddenimports + ["clipper.ui.server", "clipper.controller"],
+    hiddenimports=hiddenimports + ["clipper.ui.server", "clipper.controller", "clipper.assistant"],
     excludes=["tkinter", "PyInstaller", "pytest", "PIL"],
     noarchive=False,
 )
