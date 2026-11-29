@@ -20,7 +20,7 @@
 
 ## Установка
 
-**Проще всего:** скачай `StreamButler-Setup-<версия>.exe` из [Releases](https://github.com/JoyfullRonnin/Stream-clipper/releases) и установи. Python не нужен, права администратора тоже. Установщик спросит папку, программа появится в меню «Пуск».
+**Проще всего:** скачай `StreamButler-Setup-<версия>.exe` из [Releases](https://github.com/JoyfullRonnin/Stream-butler/releases) и установи. Python не нужен, права администратора тоже. Установщик спросит папку, программа появится в меню «Пуск».
 
 Данные программы (`config.toml`, токен Twitch, счётчик смертей, таблица моментов, модели речи, лог `clipper.log` и папка `overlays` для своих оверлеев) живут в **папке данных**:
 

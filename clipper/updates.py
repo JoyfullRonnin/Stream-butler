@@ -5,7 +5,7 @@ import re
 
 from . import __version__
 
-REPO = "JoyfullRonnin/Stream-clipper"
+REPO = "JoyfullRonnin/Stream-butler"
 API = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASES = f"https://github.com/{REPO}/releases"
 
@@ -23,7 +23,8 @@ async def check(http) -> dict:
     """{current, latest, newer, url} или {current, error}."""
     out = {"current": __version__}
     try:
-        r = await http.get(API, timeout=10, headers={"Accept": "application/vnd.github+json"})
+        r = await http.get(API, timeout=10, follow_redirects=True,
+                           headers={"Accept": "application/vnd.github+json"})
         if r.status_code == 404:
             return {**out, "latest": "", "newer": False, "url": RELEASES, "none": True}
         r.raise_for_status()
