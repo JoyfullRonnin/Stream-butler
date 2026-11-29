@@ -361,7 +361,7 @@ const I18N = {en: {
 "Подключить к Claude Desktop":"Connect to Claude Desktop","Для Claude Code и других клиентов":"For Claude Code and other clients",
 "Claude Code, одна команда в терминале:":"Claude Code, one terminal command:",
 "Другие клиенты MCP, блок для файла настроек:":"Other MCP clients, a block for the config file:",
-"Готово. Перезапустите Claude Desktop: в списке инструментов появится stream-butler.":"Done. Restart Claude Desktop and stream-butler shows up in its tools.",
+"Готово. Полностью закройте Claude Desktop (и значок в трее) и откройте снова: stream-butler появится в Settings → Developer и среди инструментов чата.":"Done. Quit Claude Desktop completely (including the tray icon) and open it again: stream-butler shows up in Settings → Developer and in the chat tools.",
 "Claude Desktop не найден. Скопируйте блок ниже в его настройки: Settings → Developer → Edit Config.":"Claude Desktop was not found. Copy the block below into its config: Settings → Developer → Edit Config.",
 "Действия":"Actions","Микрофон выкл.":"Mic off","Убрать заглушку":"Remove cover","Скрыть":"Hide",
 "Голосом:":"By voice:",
@@ -974,7 +974,7 @@ async function bindMcp(){
     $("#mcp_connect").disabled = true;
     try { const r = await api("/api/mcp/connect-claude", {});
       $("#mcp_state").textContent = r.paths.length
-        ? t("Готово. Перезапустите Claude Desktop: в списке инструментов появится stream-butler.")
+        ? t("Готово. Полностью закройте Claude Desktop (и значок в трее) и откройте снова: stream-butler появится в Settings → Developer и среди инструментов чата.")
         : t("Claude Desktop не найден. Скопируйте блок ниже в его настройки: Settings → Developer → Edit Config.");
     } catch(e){ $("#mcp_state").textContent = t("Не получилось: ") + e.message; }
     $("#mcp_connect").disabled = false;

@@ -1,9 +1,9 @@
 """Подключение MCP-сервера Stream Butler к Claude Desktop.
 
-Claude Desktop читает claude_desktop_config.json. У версии из Microsoft Store
-своя папка внутри пакета (…\\Packages\\Claude_*\\LocalCache\\Roaming\\Claude),
-у обычной — %APPDATA%\\Claude. Пишем во все найденные места: старый файл
-сохраняется как .bak, чужие серверы и настройки не трогаются.
+Claude Desktop читает claude_desktop_config.json; где он лежит у разных версий,
+решает config_paths(). Старый файл сохраняется как .bak, чужие серверы и
+настройки Claude не трогаются (проверено: работающий Claude, пересохраняя
+файл, оставляет раздел mcpServers на месте).
 """
 from __future__ import annotations
 
@@ -28,8 +28,21 @@ def mcp_command(port: int) -> dict:
 
 
 def config_paths() -> list[Path]:
-    out = []
+    """Файлы настроек Claude Desktop, которые он действительно читает.
+
+    Новые версии держат данные в %LOCALAPPDATA%/Claude-Data/<профиль>/ (там же
+    README «не удаляйте эту папку»); старые — в %APPDATA%/Claude или, у версии из
+    Microsoft Store, в папке пакета. Если новая папка есть, пишем только в неё.
+    """
     appdata, local = os.environ.get("APPDATA"), os.environ.get("LOCALAPPDATA")
+    if local:
+        data = Path(local) / "Claude-Data"
+        if data.is_dir():
+            found = sorted(p / "claude_desktop_config.json" for p in data.iterdir()
+                           if p.is_dir() and p.name.lower().startswith("claude"))
+            if found:
+                return found
+    out = []
     if appdata:
         out.append(Path(appdata) / "Claude" / "claude_desktop_config.json")
     if local:

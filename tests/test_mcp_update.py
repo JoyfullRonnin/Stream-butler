@@ -171,3 +171,21 @@ class McpTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClaudePathsTest(unittest.TestCase):
+    def test_new_claude_data_folder_wins(self):
+        import os
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            local, roaming = Path(d) / "Local", Path(d) / "Roaming"
+            (local / "Claude-Data" / "claude_abc123").mkdir(parents=True)
+            (local / "Packages" / "Claude_xyz").mkdir(parents=True)
+            with mock.patch.dict(os.environ, {"LOCALAPPDATA": str(local), "APPDATA": str(roaming)}):
+                self.assertEqual(claude_link.config_paths(),
+                                 [local / "Claude-Data" / "claude_abc123" / "claude_desktop_config.json"])
+            (local / "Claude-Data" / "claude_abc123").rmdir()
+            with mock.patch.dict(os.environ, {"LOCALAPPDATA": str(local), "APPDATA": str(roaming)}):
+                paths = claude_link.config_paths()
+            self.assertEqual(paths[0], roaming / "Claude" / "claude_desktop_config.json")
+            self.assertIn("LocalCache", str(paths[1]))
