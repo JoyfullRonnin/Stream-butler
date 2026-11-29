@@ -24,6 +24,9 @@ class Controller:
         self._http = None
         self.update: dict = {}
         self._model_task: asyncio.Task | None = None
+        self._update_task: asyncio.Task | None = None
+        # как закрыть программу целиком (окно или фоновый режим); задаёт __main__
+        self.request_exit = None
 
     # --- управление из панели ----------------------------------------------
     def restart(self) -> None:
@@ -54,11 +57,45 @@ class Controller:
 
     async def check_updates(self) -> dict:
         from .updates import check
-        self.update = await check(self.http())
+        from .paths import is_frozen
+        self.update = {**await check(self.http()), "frozen": is_frozen()}
         self.bus.set_status("update", **self.update)
         if self.update.get("newer"):
             print(f"[обновление] доступна версия {self.update['latest']}: {self.update['url']}")
         return self.update
+
+    def install_update(self) -> bool:
+        """Скачать установщик новой версии, проверить и запустить; программа
+        закрывается, установщик ставит поверх и запускает её снова."""
+        if self._update_task and not self._update_task.done():
+            return False
+        self._update_task = asyncio.create_task(self._install_update())
+        return True
+
+    async def _install_update(self) -> None:
+        from .paths import data_home, is_frozen
+        from .updater import download, latest_asset, launch_installer, is_newer
+        pub = lambda **kw: self.bus.publish("update_dl", **kw)
+        try:
+            if not is_frozen():
+                raise RuntimeError("обновление по кнопке работает в установленной версии; исходники обновляются через git pull")
+            asset = await latest_asset(self.http())
+            if not asset or not is_newer(asset["version"]):
+                raise RuntimeError("новой версии нет")
+            print(f"[обновление] скачиваю {asset['name']}")
+            pub(progress=0.0, version=asset["version"])
+            path = await download(self.http(), asset, data_home() / "updates",
+                                  lambda p: pub(progress=p, version=asset["version"]))
+        except Exception as e:
+            print(f"[обновление] не удалось: {e}")
+            pub(error=str(e)[:300])
+            return
+        print(f"[обновление] {path.name} проверен, запускаю установку")
+        pub(done=True, version=asset["version"])
+        await asyncio.sleep(0.8)          # панель успевает показать «устанавливаю»
+        launch_installer(path)
+        if self.request_exit:
+            self.request_exit()
 
     def download_model(self, model: dict, use: bool) -> bool:
         """Скачать модель в фоне; прогресс идёт в панель событием model.
@@ -139,6 +176,10 @@ class Controller:
         if serve_ui:
             from .ui.server import start_server
             runner = await start_server(self, self.cfg["ui"]["host"], self.cfg["ui"]["port"])
+        # установщик прошлого обновления больше не нужен
+        from .paths import data_home
+        import shutil
+        shutil.rmtree(data_home() / "updates", ignore_errors=True)
         if self.cfg["ui"].get("check_updates"):
             asyncio.create_task(self.check_updates())
         try:

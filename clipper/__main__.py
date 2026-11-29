@@ -39,6 +39,12 @@ def main() -> None:
         from .audio import vocab_check
         vocab_check(sys.argv[2])
         return
+    from pathlib import Path as _P
+    if "--mcp" in sys.argv or "mcp" in _P(sys.executable).stem.lower():
+        # MCP-сервер для ИИ: только stdio, без окна и папки данных
+        from .mcp_server import main as mcp_main
+        mcp_main(sys.argv[1:])
+        return
     WINDOWLESS = _redirect_output_if_windowless()
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -93,12 +99,28 @@ def _run_with_ui(config_path: str, cfg: dict, window: bool) -> None:
     url = f"http://{ui['host']}:{ui['port']}"
     state: dict = {}
 
+    def exit_app():
+        """Закрыть программу целиком (перед установкой обновления):
+        окно — его закрытием, фоновый режим — остановкой задачи."""
+        try:
+            import webview
+            if webview.windows:
+                webview.windows[0].destroy()
+                return
+        except Exception:
+            pass
+        task = state.get("task")
+        if task:
+            task.cancel()
+
     def worker():
         async def go():
             state["loop"] = asyncio.get_running_loop()
             state["task"] = asyncio.current_task()
+            ctl = Controller(config_path)
+            ctl.request_exit = exit_app
             try:
-                await Controller(config_path).run()
+                await ctl.run()
             except asyncio.CancelledError:
                 pass
             except Exception as e:  # например, порт занят

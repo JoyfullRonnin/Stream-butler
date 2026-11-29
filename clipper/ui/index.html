@@ -352,6 +352,17 @@ const I18N = {en: {
 "Программа остановилась":"The app has stopped",
 "Исправьте настройки и сохраните — программа запустится снова.":"Fix the settings and save, and the app will start again.",
 "Вышла новая версия {v}":"Version {v} is out","Скачать на GitHub":"Download on GitHub",
+"Устанавливаю версию {v}: программа закроется и запустится снова.":"Installing version {v}: the app will close and start again.",
+"Скачиваю обновление: {p}%":"Downloading the update: {p}%","Обновить сейчас":"Update now","Что нового":"What's new",
+"Скачать и установить версию {v}? Программа закроется на время установки и запустится снова.":"Download and install version {v}? The app closes during the install and starts again.",
+"Обновление не удалось: {e}":"Update failed: {e}",
+"ИИ-помощник (MCP)":"AI assistant (MCP)",
+"Настраивайте программу разговором: Claude видит сцены OBS, меняет слова команд, привязывает сцены, создаёт награды с эффектами камеры. Программа при этом должна быть запущена.":"Set the app up by talking: Claude sees your OBS scenes, changes command words, maps scenes and creates camera effect rewards. The app must be running.",
+"Подключить к Claude Desktop":"Connect to Claude Desktop","Для Claude Code и других клиентов":"For Claude Code and other clients",
+"Claude Code, одна команда в терминале:":"Claude Code, one terminal command:",
+"Другие клиенты MCP, блок для файла настроек:":"Other MCP clients, a block for the config file:",
+"Готово. Перезапустите Claude Desktop: в списке инструментов появится stream-butler.":"Done. Restart Claude Desktop and stream-butler shows up in its tools.",
+"Claude Desktop не найден. Скопируйте блок ниже в его настройки: Settings → Developer → Edit Config.":"Claude Desktop was not found. Copy the block below into its config: Settings → Developer → Edit Config.",
 "Действия":"Actions","Микрофон выкл.":"Mic off","Убрать заглушку":"Remove cover","Скрыть":"Hide",
 "Голосом:":"By voice:",
 "То же, что награды зрителей. Длительность — как в таблице наград или по умолчанию.":"Same as viewer rewards. Duration comes from the rewards table or the default.",
@@ -701,8 +712,8 @@ function dash(){
   const say = w => `«${esc(ww)}${esc(w)}»`;
   let h = "";
   if (app.error) h += `<div class="banner"><b>${t("Программа остановилась")}</b>${esc(app.error)}<div class="hint" style="margin-top:.45rem">${t("Исправьте настройки и сохраните — программа запустится снова.")}</div></div>`;
-  if (up.newer) h += `<div class="banner info"><b>${t("Вышла новая версия {v}", {v: esc(up.latest)})}</b>
-    <a href="${esc(up.url)}" target="_blank">${t("Скачать на GitHub")}</a></div>`;
+  if (up.newer) h += `<div class="banner info" id="upd_banner"><b>${t("Вышла новая версия {v}", {v: esc(up.latest)})}</b>
+    ${updateControls(up)}</div>`;
   if (tw.need_login || S.auth) h += authCard();
   h += `<div class="dash"><div class="card a-mic"><h3>${t("Микрофон")}</h3>
     <div class="meter" id="meter"><div class="fill"></div><div class="mark" style="display:none"></div><div class="mark loud" style="display:none"></div></div>
@@ -732,6 +743,7 @@ function dash(){
   h += `<div class="card a-log"><h3>${t("События")}</h3><div class="log" id="log"></div></div></div>`;
   $("#main").innerHTML = h;
   renderClips(); renderLog(); renderLevel();
+  bindUpdate();
   $("#main").querySelectorAll("[data-act]").forEach(b => b.onclick = () => act(b.dataset.act));
   $("#main").querySelectorAll("[data-goto]").forEach(b => b.onclick = () => { S.tab = b.dataset.goto; render(); loadMeta(); });
   $("#main").querySelectorAll("[data-scene]").forEach(b => b.onclick = () => act("scene", {scene:b.dataset.scene}));
@@ -858,7 +870,7 @@ function settingsTab(tab){
   if (tab === "twitch") h += twitchCard();
   if (tab === "app") h += langCard() + dataCard();
   h += groups.map(g => `<div class="card">${g.title ? `<h3>${esc(t(g.title))}</h3>` : ""}${g.fields.map(fieldHtml).join("")}</div>`).join("");
-  if (tab === "app") h += updateCard() + transferCard() + `<div class="card"><h3>${t("Мастер настройки")}</h3>
+  if (tab === "app") h += mcpCard() + updateCard() + transferCard() + `<div class="card"><h3>${t("Мастер настройки")}</h3>
     <div class="hint">${t("Пройти первую настройку заново: язык, OBS, микрофон, голос, сцены, Twitch и эффекты камеры.")}</div>
     <div class="btns" style="margin-top:.7rem"><button class="btn small" id="wz_open">${t("Запустить мастер")}</button></div></div>`;
   h += `</div>`;
@@ -913,13 +925,62 @@ function updateCard(){
   let state = t("Ещё не проверяли.");
   if (u.error) state = t("Не удалось проверить: {e}", {e: esc(u.error)});
   else if (u.none) state = t("Релизов на GitHub пока нет.");
-  else if (u.newer) state = t("Вышла новая версия {v}", {v: esc(u.latest)}) + ` — <a href="${esc(u.url)}" target="_blank">${t("Скачать на GitHub")}</a>`;
+  else if (u.newer) state = t("Вышла новая версия {v}", {v: esc(u.latest)});
   else if (u.latest) state = t("Установлена последняя версия.");
   return `<div class="card"><h3>${t("Обновления")}</h3>
     <div>${t("Версия программы:")} <b>${esc(S.app?.version || u.current || "")}</b></div>
     <div class="hint" id="upd_state" style="margin-top:.35rem">${state}</div>
+    ${u.newer ? `<div style="margin-top:.6rem">${updateControls(u)}</div>` : ""}
     <div class="btns" style="margin-top:.7rem"><button class="btn small" id="upd_check">${t("Проверить сейчас")}</button></div></div>`;
 }
+// кнопка «Обновить сейчас» (только установленная версия) и прогресс загрузки
+function updateControls(u){
+  const d = S.updDl;
+  if (d && !d.error) return d.done
+    ? `<div class="hint">${t("Устанавливаю версию {v}: программа закроется и запустится снова.", {v: esc(d.version)})}</div>`
+    : `<div class="progress" style="margin-top:.4rem"><i style="transform:scaleX(${d.progress || 0})"></i></div>
+       <div class="hint" style="margin-top:.3rem">${t("Скачиваю обновление: {p}%", {p: Math.round((d.progress || 0) * 100)})}</div>`;
+  if (!u.frozen) return `<a href="${esc(u.url)}" target="_blank">${t("Скачать на GitHub")}</a>`;
+  return `<div class="row" style="margin-top:.4rem"><button class="btn primary small" data-update>${t("Обновить сейчас")}</button>
+    <a href="${esc(u.url)}" target="_blank">${t("Что нового")}</a></div>`;
+}
+function bindUpdate(){
+  document.querySelectorAll("[data-update]").forEach(b => b.onclick = async () => {
+    const u = S.status.update || {};
+    if (!confirm(t("Скачать и установить версию {v}? Программа закроется на время установки и запустится снова.", {v: u.latest}))) return;
+    b.disabled = true;
+    try { await api("/api/update/install", {}); S.updDl = {progress: 0, version: u.latest}; render(); }
+    catch(e){ toast(t("Не получилось: ") + e.message); b.disabled = false; }
+  });
+}
+function mcpCard(){
+  return `<div class="card" id="mcpcard"><h3>${t("ИИ-помощник (MCP)")}</h3>
+    <div class="hint">${t("Настраивайте программу разговором: Claude видит сцены OBS, меняет слова команд, привязывает сцены, создаёт награды с эффектами камеры. Программа при этом должна быть запущена.")}</div>
+    <div class="btns" style="margin-top:.7rem"><button class="btn primary small" id="mcp_connect">${t("Подключить к Claude Desktop")}</button></div>
+    <div class="hint" id="mcp_state" style="margin-top:.45rem"></div>
+    <details style="margin-top:.6rem"><summary class="hint">${t("Для Claude Code и других клиентов")}</summary>
+      <div class="hint" style="margin-top:.4rem">${t("Claude Code, одна команда в терминале:")}</div>
+      <pre class="log" id="mcp_cc" style="max-height:none;user-select:all"></pre>
+      <div class="hint">${t("Другие клиенты MCP, блок для файла настроек:")}</div>
+      <pre class="log" id="mcp_json" style="max-height:none;user-select:all"></pre></details></div>`;
+}
+async function bindMcp(){
+  let info = {};
+  try { info = await api("/api/mcp"); } catch(e){ return; }
+  if (!$("#mcp_cc")) return;
+  $("#mcp_cc").textContent = info.claude_code;
+  $("#mcp_json").textContent = info.snippet;
+  $("#mcp_connect").onclick = async () => {
+    $("#mcp_connect").disabled = true;
+    try { const r = await api("/api/mcp/connect-claude", {});
+      $("#mcp_state").textContent = r.paths.length
+        ? t("Готово. Перезапустите Claude Desktop: в списке инструментов появится stream-butler.")
+        : t("Claude Desktop не найден. Скопируйте блок ниже в его настройки: Settings → Developer → Edit Config.");
+    } catch(e){ $("#mcp_state").textContent = t("Не получилось: ") + e.message; }
+    $("#mcp_connect").disabled = false;
+  };
+}
+
 function transferCard(){
   return `<div class="card"><h3>${t("Перенос настроек")}</h3>
     <div class="hint">${t("Файл со всеми настройками, чтобы перенести их на другой ПК. Пароля OBS и входа в Twitch в нём нет.")}</div>
@@ -976,6 +1037,7 @@ async function bindAppTab(){
     catch(err){ toast(t("Не получилось: ") + err.message); }
   };
   bindDataCard();
+  bindUpdate(); bindMcp();
   $("#wz_open").onclick = () => openWizard();
   updateLangControls();
   try {
@@ -1471,6 +1533,10 @@ function connect(){
       wizVoice(m);
     } else if (m.type === "clip") {
       S.clips.push(m); renderClips();
+    } else if (m.type === "update_dl") {
+      S.updDl = m;
+      if (m.error) { toast(t("Обновление не удалось: {e}", {e: m.error})); S.updDl = null; }
+      if (S.tab === "dash" || S.tab === "app") render();
     } else if (m.type === "model") {
       onModelEvent(m);
     } else if (m.type === "auth") {

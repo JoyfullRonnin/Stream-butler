@@ -34,4 +34,12 @@ exe = EXE(
     console=False,
     version=None,
 )
-coll = COLLECT(exe, a.binaries, a.datas, name="StreamButler")
+# консольный вход для MCP: Claude Desktop и Claude Code общаются с ним через stdio
+exe_mcp = EXE(
+    pyz, a.scripts, [],
+    exclude_binaries=True,
+    name="StreamButlerMCP",
+    icon=str(ROOT / "packaging" / "icon.ico"),
+    console=True,
+)
+coll = COLLECT(exe, exe_mcp, a.binaries, a.datas, name="StreamButler")

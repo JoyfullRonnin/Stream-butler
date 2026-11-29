@@ -54,8 +54,15 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\StreamButler.exe"; Tasks: des
 
 [Run]
 Filename: "{app}\StreamButler.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; обновление из программы: тихая установка с /RELAUNCH запускает её снова
+Filename: "{app}\StreamButler.exe"; Flags: nowait; Check: ShouldRelaunch
 
 [Code]
+function ShouldRelaunch: Boolean;
+begin
+  Result := WizardSilent and (Pos('/RELAUNCH', UpperCase(GetCmdTail)) > 0);
+end;
+
 function PointerFile: String;
 begin
   Result := ExpandConstant('{userappdata}\StreamButler\location.txt');

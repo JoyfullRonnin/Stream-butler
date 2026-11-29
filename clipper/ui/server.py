@@ -177,9 +177,10 @@ def make_app(ctl: Controller) -> web.Application:
     async def app_info(request):
         from .. import __version__
         from ..models import installed
-        from ..paths import config_root, data_home
+        from ..paths import config_root, data_home, is_frozen
         return web.json_response({
             "version": __version__, "data_dir": str(data_home()), "default_dir": str(config_root()),
+            "frozen": is_frozen(),
             "installed": await asyncio.to_thread(installed), "update": ctl.update,
             "model_path": ctl.cfg["voice"]["model_path"],
         })
@@ -213,6 +214,35 @@ def make_app(ctl: Controller) -> web.Application:
             return web.json_response({"ok": False, "error": "модель не скачана"}, status=400)
         ctl.use_model(name, str(data.get("lang", "")), bool(data.get("preset")))
         return web.json_response({"ok": True})
+
+    @routes.get("/api/status")
+    async def status(request):
+        """Состояние для MCP и внешних помощников: то же, что видит панель."""
+        from .. import __version__
+        return web.json_response({"version": __version__, "status": ctl.bus.status, "update": ctl.update})
+
+    @routes.post("/api/update/install")
+    async def update_install(request):
+        if not ctl.install_update():
+            return web.json_response({"ok": False, "error": "обновление уже скачивается"}, status=409)
+        return web.json_response({"ok": True})
+
+    @routes.get("/api/mcp")
+    async def mcp_info(request):
+        from ..claude_link import claude_code_command, config_paths, mcp_command, snippet
+        port = ctl.cfg["ui"]["port"]
+        return web.json_response({"entry": mcp_command(port), "snippet": snippet(port),
+                                  "claude_code": claude_code_command(port),
+                                  "paths": [str(p) for p in config_paths()]})
+
+    @routes.post("/api/mcp/connect-claude")
+    async def mcp_connect(request):
+        from ..claude_link import connect
+        try:
+            written = await asyncio.to_thread(connect, ctl.cfg["ui"]["port"])
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=400)
+        return web.json_response({"ok": True, "paths": written})
 
     @routes.post("/api/update/check")
     async def update_check(request):
