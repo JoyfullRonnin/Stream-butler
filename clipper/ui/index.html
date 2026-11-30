@@ -542,6 +542,11 @@ const I18N = {en: {
 "Удалить ключ API из настроек?":"Remove the API key from settings?",
 "Спрашиваю Ollama…":"Asking Ollama…",
 "В Ollama нет моделей: скачайте, например, ollama pull qwen3":"Ollama has no models: download one, for example ollama pull qwen3",
+"Дальше настраивать можно словами в чате на вкладке «Помощник» (нужен ключ API Anthropic или Ollama).":"From here you can set things up in plain words in the chat on the Assistant tab (needs an Anthropic API key or Ollama).",
+"ИИ-помощник по подписке (MCP)":"AI assistant with your subscription (MCP)",
+"Есть подписка Claude? Подключите Stream Butler к Claude Desktop и настраивайте программу из обычного чата Claude, без ключа API: он видит сцены OBS, меняет слова команд и создаёт награды. Программа при этом должна быть запущена.":"Have a Claude subscription? Connect Stream Butler to Claude Desktop and set the app up from your regular Claude chat, no API key needed: it sees your OBS scenes, changes command words and creates rewards. Stream Butler must be running.",
+"Claude Code и другие MCP-клиенты подключаются командой с вкладки «Приложение» → «ИИ-помощник (MCP)».":"Claude Code and other MCP clients connect with the command on the App tab → AI assistant (MCP).",
+"Claude Desktop не найден. Если он установлен, возьмите блок для его настроек на вкладке «Приложение» → «ИИ-помощник (MCP)».":"Claude Desktop wasn't found. If it is installed, take the config block from the App tab → AI assistant (MCP).",
 }};
 
 "use strict";
@@ -1329,7 +1334,13 @@ const WIZ = {
   done: () => `<h2>${t("Готово!")}</h2>
     <p class="lead">${t("Stream Butler настроен. Всё можно поменять на вкладках панели, а мастер запустить заново на вкладке «Приложение».")}</p>
     <ul><li>${t("Скажите «{x}» — и клип уйдёт на Twitch, а ссылка в чат.", {x: esc((S.cfg.voice.wake_word ? S.cfg.voice.wake_word + " " : "") + (S.cfg.voice.clip_words[0] || ""))})}</li>
-      <li>${t("Окно можно закрепить в OBS: «Вид → Доки → Пользовательские док-панели браузера», адрес {u}.", {u: `<code>${esc(location.origin)}</code>`})}</li></ul>`,
+      <li>${t("Окно можно закрепить в OBS: «Вид → Доки → Пользовательские док-панели браузера», адрес {u}.", {u: `<code>${esc(location.origin)}</code>`})}</li>
+      <li>${t("Дальше настраивать можно словами в чате на вкладке «Помощник» (нужен ключ API Anthropic или Ollama).")}</li></ul>
+    <h3 style="margin:1.2rem 0 .4rem">${t("ИИ-помощник по подписке (MCP)")}</h3>
+    <p class="hint" style="margin:0">${t("Есть подписка Claude? Подключите Stream Butler к Claude Desktop и настраивайте программу из обычного чата Claude, без ключа API: он видит сцены OBS, меняет слова команд и создаёт награды. Программа при этом должна быть запущена.")}</p>
+    <div class="row" style="margin-top:.6rem"><button class="btn small" id="wz_mcp">${t("Подключить к Claude Desktop")}</button>
+      <span class="hint grow" id="wz_mcp_state"></span></div>
+    <p class="hint" style="margin:.5rem 0 0">${t("Claude Code и другие MCP-клиенты подключаются командой с вкладки «Приложение» → «ИИ-помощник (MCP)».")}</p>`,
 };
 
 // обработчики на шагах
@@ -1384,6 +1395,14 @@ const WIZ_BIND = {
     $("#wizard").querySelectorAll("[data-fx]").forEach(c => c.onchange = () => {
       c.checked ? W.camSel.add(c.dataset.fx) : W.camSel.delete(c.dataset.fx); });
   },
+  done: () => { $("#wz_mcp").onclick = async () => {
+    const b = $("#wz_mcp"), st = $("#wz_mcp_state"); b.disabled = true;
+    try { const r = await api("/api/mcp/connect-claude", {});
+      st.textContent = r.paths.length
+        ? t("Готово. Полностью закройте Claude Desktop (и значок в трее) и откройте снова: stream-butler появится в Settings → Developer и среди инструментов чата.")
+        : t("Claude Desktop не найден. Если он установлен, возьмите блок для его настроек на вкладке «Приложение» → «ИИ-помощник (MCP)».");
+    } catch(e){ st.textContent = t("Не получилось: ") + e.message; }
+    b.disabled = false; }; },
 };
 
 // что делает «Далее» на шаге (false — остаться на шаге)
