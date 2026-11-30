@@ -149,6 +149,20 @@ class OBS:
         self._raw("SetInputSettings", {"inputName": name, "inputSettings": {
             "is_local_file": False, "url": url}})
 
+    def refresh_overlays(self, port: int) -> list[str]:
+        """Перезагрузить браузерные источники с оверлеями программы. Если OBS
+        открыл их, пока программа была закрыта или перезапускалась, они так и
+        остаются пустыми: сам OBS такие страницы заново не грузит."""
+        def f(c):
+            done = []
+            for i in c.get_input_list("browser_source").inputs:
+                name = i["inputName"]
+                if is_own_overlay(c.get_input_settings(name).input_settings.get("url", ""), port):
+                    c.press_input_properties_button(name, "refreshnocache")
+                    done.append(name)
+            return done
+        return self._call(f)
+
     def shake(self, name: str, seconds: float = 1.0, strength: float = 25) -> None:
         """Трясёт источник в текущей сцене и возвращает его на место."""
         import random
@@ -213,6 +227,17 @@ class OBS:
             return True
         except Exception:
             return False
+
+
+def is_own_overlay(url: str, port: int) -> bool:
+    """Адрес оверлея этой программы: http://127.0.0.1:<порт>/overlay/..."""
+    from urllib.parse import urlsplit
+    try:
+        u = urlsplit(url or "")
+        return (u.scheme in ("http", "https") and u.hostname in ("127.0.0.1", "localhost")
+                and u.port == port and u.path.startswith("/overlay/"))
+    except ValueError:
+        return False
 
 
 def rename_replay(path: str, tag: str) -> str:

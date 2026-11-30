@@ -177,6 +177,7 @@ class Controller:
         if serve_ui:
             from .ui.server import start_server
             runner = await start_server(self, self.cfg["ui"]["host"], self.cfg["ui"]["port"])
+            self.bus.overlay_port = self.cfg["ui"]["port"]
         # установщик прошлого обновления больше не нужен
         from .paths import data_home
         import shutil

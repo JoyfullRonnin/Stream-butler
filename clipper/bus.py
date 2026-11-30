@@ -25,6 +25,11 @@ class Bus:
         # мастер: до этого времени голосовые команды только показываются,
         # а не выполняются (с запасом: если страницу закрыли, режим сам выключится)
         self.dry_run_until = 0.0
+        # порт панели, если она запущена: с него OBS берёт оверлеи
+        self.overlay_port: int | None = None
+        # оверлеи в OBS уже перезагружены для текущего подключения к OBS
+        # (живёт дольше App: перезапуск после сохранения настроек их не трогает)
+        self.overlays_fresh = False
 
     def attach(self, loop: asyncio.AbstractEventLoop) -> None:
         self.loop = loop

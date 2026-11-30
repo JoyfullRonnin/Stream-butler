@@ -201,6 +201,8 @@ class App:
             try:
                 st = await asyncio.to_thread(self.obs.status)
                 self.bus.set_status("obs", ok=True, **st)
+                if not self.bus.overlays_fresh:
+                    await self._refresh_overlays()
                 if first:
                     # сцену при запуске только запоминаем: перезапуск программы
                     # на сцене перерыва не должен заново писать в чат
@@ -211,7 +213,23 @@ class App:
                     await self.features.on_scene(st["scene"])
             except Exception as e:
                 self.bus.set_status("obs", ok=False, error=obs_error_text(e)[:200])
+                self.bus.overlays_fresh = False  # OBS переподключится: обновим оверлеи снова
             await asyncio.sleep(1)
+
+    async def _refresh_overlays(self) -> None:
+        """Один раз на подключение к OBS: перезагрузить наши оверлеи, чтобы не
+        остались пустыми после запуска OBS раньше программы или её обновления."""
+        self.bus.overlays_fresh = True
+        port = self.bus.overlay_port
+        if not port:
+            return
+        try:
+            names = await asyncio.to_thread(self.obs.refresh_overlays, port)
+        except Exception as e:
+            print(f"[obs] не удалось обновить оверлеи: {obs_error_text(e)}")
+            return
+        if names:
+            print(f"[obs] оверлеи обновлены: {', '.join(names)}")
 
     async def _check_scenes(self) -> None:
         """При запуске: все ли сцены из [scenes] есть в OBS."""
