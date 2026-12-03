@@ -91,20 +91,21 @@ main{max-width:min(100%, 72rem);margin:0 auto;padding:var(--gap) var(--gap) 6rem
 
 /* «Пульт»: одна колонка в доке, две в окне, три на широком экране */
 .dash{display:grid;gap:0 var(--gap);grid-template-columns:minmax(0,1fr);
-  grid-template-areas:"mic" "act" "cam" "scn" "dth" "clp" "log"}
+  grid-template-areas:"mic" "act" "cht" "cam" "scn" "dth" "clp" "log"}
 .a-mic{grid-area:mic} .a-act{grid-area:act} .a-cam{grid-area:cam} .a-scn{grid-area:scn}
 .a-dth{grid-area:dth} .a-clp{grid-area:clp} .a-log{grid-area:log}
 @container main (min-width: 44rem){
-  .dash{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"mic mic" "act act" "cam cam" "scn dth" "clp log"}
+  .dash{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"mic mic" "act act" "cht cht" "cam cam" "scn dth" "clp log"}
 }
 @container main (min-width: 62rem){
-  .dash{grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-areas:"mic log" "act log" "cam log" "scn dth" "clp clp";grid-template-rows:auto auto auto auto 1fr}
-  .a-log{display:flex;flex-direction:column}
-  .a-log .log{flex:1;max-height:none;min-height:16rem;height:0}
+  .dash{grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-areas:"mic cht" "act cht" "cam cht" "scn dth" "clp log";grid-template-rows:auto auto auto auto 1fr}
+  .a-cht,.a-log{display:flex;flex-direction:column}
+  .a-cht .chatfeed{flex:1;max-height:none;min-height:16rem;height:0}
 }
 @container main (min-width: 88rem){
   .dash{grid-template-columns:repeat(3,minmax(0,1fr));
-    grid-template-areas:"mic mic log" "act cam log" "scn dth log" "clp clp log";grid-template-rows:auto auto auto 1fr}
+    grid-template-areas:"mic mic cht" "act cam cht" "scn dth log" "clp clp log";grid-template-rows:auto auto auto 1fr}
+  .a-log .log{flex:1;max-height:none;min-height:12rem;height:0}
   .a-clp .clips{max-height:none}
 }
 
@@ -139,6 +140,20 @@ main{max-width:min(100%, 72rem);margin:0 auto;padding:var(--gap) var(--gap) 6rem
 .card.narrow{max-width:56rem;margin-left:0}
 .row{display:flex;gap:.55rem;flex-wrap:wrap;align-items:center}
 .row > .grow{flex:1;min-width:12rem}
+
+/* ---------- лента чата ---------- */
+.a-cht{grid-area:cht}
+.chat-head{display:flex;align-items:center;gap:.6rem;margin-bottom:.6rem}
+.chat-head h3{margin:0}
+.tts-now{display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem;padding:.35rem .55rem;border-radius:.5rem;background:var(--info-bg);border:1px solid var(--info-line)}
+.tts-now[hidden]{display:none}
+.chatfeed{display:flex;flex-direction:column;gap:.35rem;max-height:22rem;min-height:8rem;overflow-y:auto;font-size:.92rem;line-height:1.45;word-break:break-word;overscroll-behavior:contain}
+.cmsg .pf{display:inline-block;width:.55rem;height:.55rem;border-radius:2px;margin-right:.4rem;vertical-align:.08em}
+.cmsg .role{font-size:.72rem;padding:.05rem .35rem;border-radius:.3rem;margin-right:.35rem;background:var(--panel2);color:var(--ink-strong);vertical-align:.08em}
+.cmsg .role.broadcaster{background:var(--live)} .cmsg .role.moderator{background:#1c6b3f} .cmsg .role.vip{background:#7a2a6b}
+.cmsg .emote{height:1.6em;vertical-align:middle;margin:0 .05em}
+.wg-prev{width:100%;height:24rem;border:1px solid var(--line);border-radius:.6rem;color-scheme:normal;
+  background:repeating-conic-gradient(#2a2933 0 25%, #222129 0 50%) 0 0/24px 24px}
 
 /* ---------- ИИ-помощник ---------- */
 .ai{display:grid;gap:0 var(--gap);grid-template-columns:minmax(0,1fr);align-items:start}
@@ -547,6 +562,63 @@ const I18N = {en: {
 "Есть подписка Claude? Подключите Stream Butler к Claude Desktop и настраивайте программу из обычного чата Claude, без ключа API: он видит сцены OBS, меняет слова команд и создаёт награды. Программа при этом должна быть запущена.":"Have a Claude subscription? Connect Stream Butler to Claude Desktop and set the app up from your regular Claude chat, no API key needed: it sees your OBS scenes, changes command words and creates rewards. Stream Butler must be running.",
 "Claude Code и другие MCP-клиенты подключаются командой с вкладки «Приложение» → «ИИ-помощник (MCP)».":"Claude Code and other MCP clients connect with the command on the App tab → AI assistant (MCP).",
 "Claude Desktop не найден. Если он установлен, возьмите блок для его настроек на вкладке «Приложение» → «ИИ-помощник (MCP)».":"Claude Desktop wasn't found. If it is installed, take the config block from the App tab → AI assistant (MCP).",
+"Стример":"Streamer",
+"Модератор":"Moderator",
+"VIP":"VIP",
+"Сообщений пока нет.":"No messages yet.",
+"Чтение чата выключено на вкладке «Чат».":"Chat reading is turned off on the Chat tab.",
+"Чат не подключён.":"Chat is not connected.",
+"в очереди: {n}":"queued: {n}",
+"Озвучка сообщений":"Text-to-speech",
+"Зритель покупает награду с действием «Озвучить сообщение», пишет текст, и программа читает его вслух. Звук идёт в устройство вывода Windows, как и звук наград.":"A viewer redeems a reward with the “Read message aloud” action, types a text, and the app reads it out. Sound goes to the Windows output device, like the reward sound.",
+"В таблице наград ещё нет озвучки.":"There is no text-to-speech reward in the table yet.",
+"+ Добавить награду «Сказать голосом»":"+ Add the “Say it out loud” reward",
+"Озвучка включена":"Text-to-speech on",
+"Голос Windows (бесплатно)":"Windows voice (free)",
+"ElevenLabs (свой ключ)":"ElevenLabs (your own key)",
+"Голос Windows":"Windows voice",
+"По умолчанию":"Default",
+"Голоса берутся из Windows: «Параметры → Время и язык → Речь». Для русского нужен голос с ru-RU, например Irina.":"Voices come from Windows: Settings → Time & language → Speech. For Russian you need an ru-RU voice such as Irina.",
+"Скорость":"Speed",
+"Ключ ElevenLabs":"ElevenLabs key",
+"Ключ создаётся в профиле ElevenLabs, раздел API Keys. На бесплатном тарифе около 10 тысяч символов в месяц, и только для некоммерческого использования. Если ключ не сработает, сообщение прочитает голос Windows.":"Create a key in your ElevenLabs profile under API Keys. The free plan gives about 10 thousand characters a month, for non-commercial use only. If the key fails, the Windows voice reads the message.",
+"Голос ElevenLabs":"ElevenLabs voice",
+"сначала загрузите голоса":"load the voices first",
+"Загрузить голоса":"Load voices",
+"Громкость, %":"Volume, %",
+"Что читать":"What to read",
+"{user} — имя зрителя, {text} — его сообщение.":"{user} is the viewer's name, {text} is their message.",
+"Не длиннее, символов":"Max length, characters",
+"Вырезать ссылки":"Strip links",
+"Запрещённые слова":"Banned words",
+"Через запятую. Сообщение с таким словом не читается.":"Comma-separated. A message with such a word is not read.",
+"Команда пропуска":"Skip command",
+"Вы или модератор пишете её в чат, чтобы оборвать текущее сообщение.":"You or a moderator type it in chat to cut off the current message.",
+"Удалить ключ ElevenLabs из настроек?":"Remove the ElevenLabs key from settings?",
+"Текст для проверки":"Test text",
+"▶ Проверить":"▶ Test",
+"Сказать голосом":"Say it out loud",
+"Добавлено. Сохраните таблицу, потом «Создать на Twitch».":"Added. Save the table, then “Create on Twitch”.",
+"Загружаю голоса…":"Loading voices…",
+"Голосов: {n}":"Voices: {n}",
+"Настройки озвучки сохранены":"Text-to-speech settings saved",
+"Читаю: {x}":"Reading: {x}",
+"Чат в OBS":"Chat in OBS",
+"Добавьте в OBS «Браузер» с этим адресом, размер, например, 600×900. Удалённые модераторами сообщения пропадут и там.":"Add a Browser source in OBS with this address, for example 600×900. Messages deleted by moderators disappear there too.",
+"Скопировать":"Copy",
+"Сообщений на экране":"Messages on screen",
+"Исчезают через, с":"Disappear after, s",
+"0 — не исчезают.":"0 means they stay.",
+"Показывать команды (!clip и т.п.)":"Show commands (!clip etc.)",
+"Не показывать ботов":"Hide bots",
+"Масштаб":"Scale",
+"Цвет рамки":"Frame colour",
+"Предпросмотр:":"Preview:",
+"Предпросмотр чата":"Chat preview",
+"Адрес скопирован":"Address copied",
+"Выделите адрес и скопируйте вручную":"Select the address and copy it manually",
+"Озвучить сообщение":"Read message aloud",
+"текст пишет зритель":"the viewer types the text",
 }};
 
 "use strict";
@@ -619,7 +691,8 @@ const CAM_FX = [
 ];
 const actions = () => [...CAM_FX.map(([k, n]) => ["cam_" + k, t("Камера: ") + t(n)]),
   ["shake",t("Тряска источника")],["scene",t("Сцена на время")],["filter",t("Фильтр на время")],
-  ["source",t("Показать источник")],["sound",t("Звук (.wav)")],["clip",t("Клип")],["marker",t("Маркер")]];
+  ["source",t("Показать источник")],["sound",t("Звук (.wav)")],["clip",t("Клип")],["marker",t("Маркер")],
+  ["tts",t("Озвучить сообщение")]];
 const LANGS = [["","Как в Windows"],["ru","Русский"],["en","English"]];
 
 // [путь, подпись, тип, подсказка, параметры]; подписи переводятся при выводе
@@ -809,10 +882,12 @@ function dash(){
       <button class="btn" data-death="-1">−</button><span class="n">${(st.deaths || {}).count ?? 0}</span>
       <button class="btn" data-death="1">+</button><button class="btn small danger" data-death="reset">${t("Сброс")}</button></div>
       <div class="hint" style="margin-top:.6rem">${t("Голосом:")} ${say(S.cfg?.deaths.word)}. ${t("В чате:")} ${esc(S.cfg?.deaths.chat_command || t("выключено"))}</div></div>`;
+  h += `<div class="card a-cht"><div class="chat-head"><h3>${t("Чат")}</h3></div>
+    <div class="tts-now" id="ttsnow" hidden></div><div class="chatfeed" id="chatfeed" aria-live="polite"></div></div>`;
   h += `<div class="card a-clp"><h3>${t("Клипы и маркеры")}</h3><div class="clips" id="clips"></div></div>`;
   h += `<div class="card a-log"><h3>${t("События")}</h3><div class="log" id="log"></div></div></div>`;
   $("#main").innerHTML = h;
-  renderClips(); renderLog(); renderLevel();
+  renderClips(); renderLog(); renderLevel(); renderChat();
   bindUpdate();
   $("#main").querySelectorAll("[data-act]").forEach(b => b.onclick = () => act(b.dataset.act));
   $("#main").querySelectorAll("[data-goto]").forEach(b => b.onclick = () => { S.tab = b.dataset.goto; render(); loadMeta(); });
@@ -938,6 +1013,7 @@ function settingsTab(tab){
   }
   h += `<div class="cards">`;
   if (tab === "twitch") h += twitchCard();
+  if (tab === "chat") h += chatWidgetCard();
   if (tab === "app") h += langCard() + dataCard();
   h += groups.map(g => `<div class="card">${g.title ? `<h3>${esc(t(g.title))}</h3>` : ""}${g.fields.map(fieldHtml).join("")}</div>`).join("");
   if (tab === "app") h += mcpCard() + updateCard() + transferCard() + `<div class="card"><h3>${t("Мастер настройки")}</h3>
@@ -945,7 +1021,7 @@ function settingsTab(tab){
     <div class="btns" style="margin-top:.7rem"><button class="btn small" id="wz_open">${t("Запустить мастер")}</button></div></div>`;
   h += `</div>`;
   $("#main").innerHTML = h;
-  bindFields(schema); bindAuth(); renderVocab();
+  bindFields(schema); bindAuth(); renderVocab(); bindWidget();
   if (tab === "app") bindAppTab();
 }
 function twitchCard(){
@@ -1479,6 +1555,8 @@ function scenesTab(){
 function rewardsTab(){
   const rows = S.cfg.rewards || [];
   const tgtHint = {shake:t("источник"), scene:t("сцена"), filter:t("источник:фильтр"), source:t("источник"), sound:t("путь к .wav"), clip:"—", marker:"—"};
+  if (!S.ttsInfo && !rewardsTab.loading) { rewardsTab.loading = true;
+    api("/api/tts").then(i => { S.ttsInfo = i; if (S.tab === "rewards") rewardsTab(); }).catch(() => {}).finally(() => rewardsTab.loading = false); }
   const ACT = actions();
   $("#main").innerHTML = datalists() + `<datalist id="dl_any">${[...(S.meta.inputs||[]), ...(S.meta.scenes||[])].map(s => `<option value="${esc(s)}">`).join("")}</datalist>
     <div class="card"><h3>${t("Звук при покупке награды")}</h3>
@@ -1489,10 +1567,10 @@ function rewardsTab(){
     <div class="card"><h3>${t("Награды за баллы канала")}</h3>
     <div class="hint" style="margin-bottom:.7rem">${t("Сработает, когда зритель купит награду с таким же названием. «Создать на Twitch» сам заведёт на канале награды, которых там ещё нет (нужно сначала сохранить таблицу).")}</div>
     <div class="scroll-x"><table class="tbl" style="min-width:46rem"><thead><tr><th>${t("Название награды")}</th><th>${t("Действие")}</th><th>${t("Цель")}</th><th>${t("Сек.")}</th><th>${t("Цена")}</th><th>${t("Кулдаун, с")}</th><th></th></tr></thead><tbody>` +
-    rows.map((r, i) => { const cam = (r.action || "").startsWith("cam_"); return `<tr>
+    rows.map((r, i) => { const cam = (r.action || "").startsWith("cam_"), tts = r.action === "tts"; return `<tr>
       <td><input data-i="${i}" data-k="title" value="${esc(r.title)}"></td>
       <td><select data-i="${i}" data-k="action">${ACT.map(([k, n]) => `<option value="${k}" ${k === r.action ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></td>
-      <td><input data-i="${i}" data-k="target" list="dl_any" value="${esc(r.target)}" ${cam ? "disabled" : ""} placeholder="${cam ? t("камера сама") : esc(tgtHint[r.action] || "")}"></td>
+      <td><input data-i="${i}" data-k="target" list="dl_any" value="${esc(r.target)}" ${cam || tts ? "disabled" : ""} placeholder="${cam ? t("камера сама") : tts ? t("текст пишет зритель") : esc(tgtHint[r.action] || "")}"></td>
       <td style="width:4.8rem"><input data-i="${i}" data-k="seconds" type="number" min="0" max="600" value="${esc(r.seconds ?? 0)}"></td>
       <td style="width:5.6rem"><input data-i="${i}" data-k="cost" type="number" min="1" value="${esc(r.cost ?? 100)}"></td>
       <td style="width:5.6rem"><input data-i="${i}" data-k="cooldown" type="number" min="0" value="${esc(r.cooldown ?? 0)}"></td>
@@ -1503,7 +1581,8 @@ function rewardsTab(){
       <button class="btn small" id="addcam">${t("+ Набор эффектов камеры")}</button>
       <button class="btn small primary" id="syncrw">${t("Создать на Twitch")}</button></div>
     <div class="hint" style="margin-top:.6rem">${t("Эффекты камеры сами находят камеру в сцене эфира и после эффекта возвращают её на место; несколько наград подряд идут по очереди. Цена и кулдаун нужны только для «Создать на Twitch» — у существующих наград они меняются на Twitch.")}</div></div>
-    ${!(S.status.twitch || {}).ok ? `<div class="warn">${t("Нужен вход в Twitch, иначе награды не придут.")}</div>` : ""}`;
+    ${!(S.status.twitch || {}).ok ? `<div class="warn">${t("Нужен вход в Twitch, иначе награды не придут.")}</div>` : ""}
+    ${ttsCard()}`;
   $("#main").querySelectorAll("tbody [data-k]").forEach(el => el.addEventListener("input", () => {
     const r = S.cfg.rewards[+el.dataset.i], k = el.dataset.k;
     r[k] = ["seconds", "cost", "cooldown"].includes(k) ? +el.value : el.value; dirty();
@@ -1532,6 +1611,7 @@ function rewardsTab(){
   $("#main").querySelectorAll("[data-del]").forEach(b => b.onclick = () => { S.cfg.rewards.splice(+b.dataset.del, 1); dirty(); rewardsTab(); });
   $("#main").querySelectorAll("[data-test]").forEach(b => b.onclick = () => act("reward_test", {value:S.cfg.rewards[+b.dataset.test]}));
   $("#addrw").onclick = () => { (S.cfg.rewards ||= []).push({title:"", action:"shake", target:"", seconds:2}); dirty(); rewardsTab(); };
+  bindTts();
 }
 
 // ---------- проверка слов ----------
@@ -1571,6 +1651,180 @@ $("#save").onclick = async () => {
   catch(e){ toast(t("Не сохранилось: ") + e.message); }
 };
 $("#revert").onclick = () => { S.cfg = clone(S.orig); dirty(); resolveLang(); render(); };
+
+// ---------- лента чата (все площадки в одном виде) ----------
+S.chat = []; S.tts = {speaking: false, pending: 0};
+const ROLE_LABEL = {broadcaster:"Стример", moderator:"Модератор", vip:"VIP"};
+const PLATFORMS = {twitch:{name:"Twitch", color:"#9146ff"}};
+// тёмные цвета ников на тёмном фоне не читаются: осветляем
+function nickColor(c){
+  if (!/^#[0-9a-f]{6}$/i.test(c || "")) return "var(--accent2)";
+  let [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  if (lum < 0.45) { const k = (0.45 - lum) / 0.45 * 0.75; [r, g, b] = [r, g, b].map(v => Math.round(v + (255 - v) * k)); }
+  return `rgb(${r},${g},${b})`;
+}
+function chatLine(m){
+  const pf = PLATFORMS[m.platform] || {name: m.platform, color: "var(--muted)"};
+  const role = ROLE_LABEL[m.role] ? `<span class="role ${esc(m.role)}">${esc(t(ROLE_LABEL[m.role]))}</span>` : "";
+  const body = (m.parts || [{t: m.text}]).map(p => p.e
+    ? `<img class="emote" src="${esc(p.e)}" alt="${esc(p.n)}" title="${esc(p.n)}">` : esc(p.t)).join("");
+  return `<div class="cmsg"><i class="pf" style="background:${pf.color}" title="${esc(pf.name)}"></i>${role}<b style="color:${nickColor(m.color)}">${esc(m.user)}</b> ${body}</div>`;
+}
+function chatRemoved(m, w){
+  if (w.platform && w.platform !== m.platform) return false;
+  if (w.all) return true;
+  if (w.id) return m.id === w.id;
+  if (w.user_id) return m.user_id === w.user_id;
+  return !!w.user && (m.user || "").toLowerCase() === w.user.toLowerCase();
+}
+function renderChat(){
+  const el = $("#chatfeed"); if (!el) return;
+  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  const ch = S.status.chat || {};
+  el.innerHTML = S.chat.length ? S.chat.map(chatLine).join("")
+    : `<span class="empty">${ch.ok ? t("Сообщений пока нет.") : ch.off === "выключен" ? t("Чтение чата выключено на вкладке «Чат».") : t("Чат не подключён.")}</span>`;
+  if (atBottom) el.scrollTop = el.scrollHeight;
+  renderTtsNow();
+}
+function renderTtsNow(){
+  const el = $("#ttsnow"); if (!el) return;
+  const s = S.tts;
+  el.innerHTML = s.speaking ? `<span class="hint grow">🔊 ${esc(s.text || "")}${s.pending ? " · " + esc(t("в очереди: {n}", {n: s.pending})) : ""}</span>
+    <button class="btn small" id="tts_skip_dash">${t("Пропустить")}</button>` : "";
+  el.hidden = !s.speaking;
+  const b = $("#tts_skip_dash"); if (b) b.onclick = () => api("/api/tts/skip", {}).catch(e => toast(e.message));
+}
+
+// ---------- озвучка (вкладка «Награды») ----------
+S.ttsInfo = null; S.elVoices = null;
+function ttsCard(){
+  const i = S.ttsInfo;
+  if (!i) return `<div class="card" id="ttscard"><h3>${t("Озвучка сообщений")}</h3><div class="empty">${t("Загрузка…")}</div></div>`;
+  const s = i.settings, el = s.engine === "elevenlabs";
+  const wv = i.windows_voices || [];
+  const ev = S.elVoices || (s.elevenlabs_voice ? [{id: s.elevenlabs_voice, name: s.elevenlabs_voice}] : []);
+  const hasReward = (S.cfg.rewards || []).some(r => r.action === "tts");
+  const range = (id, v, min, max, step = 1) => `<div class="range"><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><output>${esc(v)}</output></div>`;
+  return `<div class="card" id="ttscard"><h3>${t("Озвучка сообщений")}</h3>
+    <div class="hint">${t("Зритель покупает награду с действием «Озвучить сообщение», пишет текст, и программа читает его вслух. Звук идёт в устройство вывода Windows, как и звук наград.")}</div>
+    ${hasReward ? "" : `<div class="warn">${t("В таблице наград ещё нет озвучки.")} <button class="btn small" id="tts_addrw">${t("+ Добавить награду «Сказать голосом»")}</button></div>`}
+    <div class="field"><label for="tts_on">${t("Озвучка включена")}</label><div><label class="switch"><input type="checkbox" id="tts_on" ${s.enabled ? "checked" : ""}><span></span></label></div></div>
+    <div class="field"><label for="tts_engine">${t("Голос")}</label><div><select id="tts_engine">
+      <option value="windows" ${el ? "" : "selected"}>${t("Голос Windows (бесплатно)")}</option>
+      <option value="elevenlabs" ${el ? "selected" : ""}>${t("ElevenLabs (свой ключ)")}</option></select></div></div>
+    <div id="tts_win" ${el ? "hidden" : ""}>
+      <div class="field"><label for="tts_voice">${t("Голос Windows")}</label><div><select id="tts_voice">
+        <option value="">${t("По умолчанию")}</option>${wv.map(v => `<option value="${esc(v.name)}" ${v.name === s.voice ? "selected" : ""}>${esc(v.name)} (${esc(v.lang)})</option>`).join("")}</select></div>
+        <div class="help">${t("Голоса берутся из Windows: «Параметры → Время и язык → Речь». Для русского нужен голос с ru-RU, например Irina.")}</div></div>
+      <div class="field"><label for="tts_rate">${t("Скорость")}</label><div>${range("tts_rate", s.rate ?? 0, -10, 10)}</div></div></div>
+    <div id="tts_el" ${el ? "" : "hidden"}>
+      <div class="field"><label for="tts_key">${t("Ключ ElevenLabs")}</label><div><input type="password" id="tts_key" autocomplete="off"
+        placeholder="${esc(s.has_elevenlabs_key ? t("ключ сохранён") : "sk_…")}"></div>
+        <div class="help">${t("Ключ создаётся в профиле ElevenLabs, раздел API Keys. На бесплатном тарифе около 10 тысяч символов в месяц, и только для некоммерческого использования. Если ключ не сработает, сообщение прочитает голос Windows.")}
+          <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">${t("Получить ключ")}</a></div></div>
+      <div class="field"><label for="tts_evoice">${t("Голос ElevenLabs")}</label><div class="row"><select id="tts_evoice" class="inp grow">
+        ${ev.length ? ev.map(v => `<option value="${esc(v.id)}" ${v.id === s.elevenlabs_voice ? "selected" : ""}>${esc(v.name)}</option>`).join("") : `<option value="">${t("сначала загрузите голоса")}</option>`}</select>
+        <button class="btn small" id="tts_eload">${t("Загрузить голоса")}</button></div></div>
+      <div class="field"><label for="tts_model">${t("Модель")}</label><div><select id="tts_model">${(i.eleven_models || []).map(([id, n]) =>
+        `<option value="${esc(id)}" ${id === s.elevenlabs_model ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div></div></div>
+    <div class="field"><label for="tts_vol">${t("Громкость, %")}</label><div>${range("tts_vol", s.volume ?? 100, 0, 150, 5)}</div></div>
+    <div class="field"><label for="tts_tpl">${t("Что читать")}</label><div><input type="text" id="tts_tpl" value="${esc(s.template)}"></div>
+      <div class="help">${t("{user} — имя зрителя, {text} — его сообщение.")}</div></div>
+    <div class="field"><label for="tts_max">${t("Не длиннее, символов")}</label><div><input type="number" id="tts_max" min="20" max="500" value="${esc(s.max_chars)}"></div></div>
+    <div class="field"><label for="tts_links">${t("Вырезать ссылки")}</label><div><label class="switch"><input type="checkbox" id="tts_links" ${s.filter_links ? "checked" : ""}><span></span></label></div></div>
+    <div class="field"><label for="tts_ban">${t("Запрещённые слова")}</label><div><input type="text" id="tts_ban" value="${esc((s.banned_words || []).join(", "))}"></div>
+      <div class="help">${t("Через запятую. Сообщение с таким словом не читается.")}</div></div>
+    <div class="field"><label for="tts_skipcmd">${t("Команда пропуска")}</label><div><input type="text" id="tts_skipcmd" value="${esc(s.skip_command)}"></div>
+      <div class="help">${t("Вы или модератор пишете её в чат, чтобы оборвать текущее сообщение.")}</div></div>
+    <div class="row" style="margin-top:.6rem"><button class="btn primary small" id="tts_save">${t("Сохранить")}</button>
+      ${s.has_elevenlabs_key ? `<button class="btn small danger" id="tts_forget">${t("Удалить ключ")}</button>` : ""}
+      <span class="hint grow" id="tts_state"></span></div>
+    <div class="row" style="margin-top:.6rem"><input type="text" id="tts_text" class="inp grow" placeholder="${esc(t("Текст для проверки"))}">
+      <button class="btn small" id="tts_test">${t("▶ Проверить")}</button><button class="btn small" id="tts_skip">${t("Пропустить")}</button></div></div>`;
+}
+function bindTts(){
+  if (!$("#tts_save")) return;
+  const eng = $("#tts_engine");
+  eng.onchange = () => { $("#tts_win").hidden = eng.value !== "windows"; $("#tts_el").hidden = eng.value !== "elevenlabs"; };
+  $("#ttscard").querySelectorAll(".range input").forEach(r => r.oninput = () => r.nextElementSibling.textContent = r.value);
+  const add = $("#tts_addrw");
+  if (add) add.onclick = () => {
+    (S.cfg.rewards ||= []).push({title: t("Сказать голосом"), action: "tts", target: "", seconds: 0, cost: 300, cooldown: 30});
+    dirty(); rewardsTab(); toast(t("Добавлено. Сохраните таблицу, потом «Создать на Twitch»."));
+  };
+  $("#tts_eload").onclick = async () => {
+    $("#tts_state").textContent = t("Загружаю голоса…");
+    try { S.elVoices = (await api("/api/tts/eleven-voices", {key: $("#tts_key").value})).voices;
+      const sel = $("#tts_evoice"), cur = sel.value;
+      sel.innerHTML = S.elVoices.map(v => `<option value="${esc(v.id)}" ${v.id === cur ? "selected" : ""}>${esc(v.name)}</option>`).join("");
+      $("#tts_state").textContent = t("Голосов: {n}", {n: S.elVoices.length});
+    } catch(e){ $("#tts_state").textContent = t("Не получилось: ") + e.message; }
+  };
+  const save = async (extra = {}) => {
+    const body = {enabled: $("#tts_on").checked, engine: eng.value, voice: $("#tts_voice").value, rate: +$("#tts_rate").value,
+      volume: +$("#tts_vol").value, template: $("#tts_tpl").value, max_chars: +$("#tts_max").value,
+      filter_links: $("#tts_links").checked, banned_words: $("#tts_ban").value.split(","), skip_command: $("#tts_skipcmd").value,
+      elevenlabs_voice: $("#tts_evoice").value, elevenlabs_model: $("#tts_model").value, elevenlabs_key: $("#tts_key").value.trim(), ...extra};
+    try { await api("/api/tts/settings", body); S.ttsInfo = await api("/api/tts");
+      // озвучка сохранена отдельно: в панели это не несохранённая правка
+      if (S.orig?.tts) { const pub = {...S.ttsInfo.settings, elevenlabs_key: ""}; S.orig.tts = clone(pub); S.cfg.tts = clone(pub); dirty(); }
+      rewardsTab(); toast(t("Настройки озвучки сохранены"));
+    } catch(e){ $("#tts_state").textContent = t("Не получилось: ") + e.message; }
+  };
+  $("#tts_save").onclick = () => save();
+  const forget = $("#tts_forget");
+  if (forget) forget.onclick = () => { if (confirm(t("Удалить ключ ElevenLabs из настроек?"))) save({elevenlabs_key: "", clear_key: true}); };
+  $("#tts_test").onclick = async () => {
+    try { const r = await api("/api/tts/test", {text: $("#tts_text").value}); $("#tts_state").textContent = t("Читаю: {x}", {x: r.text}); }
+    catch(e){ $("#tts_state").textContent = t("Не получилось: ") + e.message; }
+  };
+  $("#tts_skip").onclick = () => api("/api/tts/skip", {}).catch(e => toast(e.message));
+}
+
+// ---------- виджет чата для OBS (вкладка «Чат») ----------
+S.widget = {max: 8, fade: 0, cmd: false, bots: "nightbot, streamelements, moobot, wizebot", size: 1, accent: "#9146ff"};
+try { Object.assign(S.widget, JSON.parse(localStorage.getItem("chatWidget") || "{}")); } catch(e){}
+function widgetUrl(demo){
+  const w = S.widget, p = new URLSearchParams({max: w.max, fade: w.fade, cmd: w.cmd ? 1 : 0,
+    bots: w.bots.split(",").map(s => s.trim()).filter(Boolean).join(","), size: w.size, accent: w.accent.replace("#", "")});
+  if (demo) p.set("demo", 1);
+  return `${location.origin}/overlay/chat?${p}`;
+}
+function chatWidgetCard(){
+  const w = S.widget;
+  return `<div class="card" id="widgetcard"><h3>${t("Чат в OBS")}</h3>
+    <div class="hint">${t("Добавьте в OBS «Браузер» с этим адресом, размер, например, 600×900. Удалённые модераторами сообщения пропадут и там.")}</div>
+    <div class="row" style="margin:.6rem 0"><input type="text" id="wg_url" class="inp grow" readonly value="${esc(widgetUrl())}">
+      <button class="btn small primary" id="wg_copy">${t("Скопировать")}</button></div>
+    <div class="field"><label for="wg_max">${t("Сообщений на экране")}</label><div><input type="number" id="wg_max" min="1" max="50" value="${esc(w.max)}"></div></div>
+    <div class="field"><label for="wg_fade">${t("Исчезают через, с")}</label><div><input type="number" id="wg_fade" min="0" max="600" value="${esc(w.fade)}"></div>
+      <div class="help">${t("0 — не исчезают.")}</div></div>
+    <div class="field"><label for="wg_cmd">${t("Показывать команды (!clip и т.п.)")}</label><div><label class="switch"><input type="checkbox" id="wg_cmd" ${w.cmd ? "checked" : ""}><span></span></label></div></div>
+    <div class="field"><label for="wg_bots">${t("Не показывать ботов")}</label><div><input type="text" id="wg_bots" value="${esc(w.bots)}"></div></div>
+    <div class="field"><label for="wg_size">${t("Масштаб")}</label><div><div class="range"><input type="range" id="wg_size" min="0.6" max="2.5" step="0.1" value="${esc(w.size)}"><output>${esc(w.size)}</output></div></div></div>
+    <div class="field"><label for="wg_accent">${t("Цвет рамки")}</label><div><input type="color" id="wg_accent" value="${esc(w.accent)}"></div></div>
+    <div class="hint" style="margin:.6rem 0 .3rem">${t("Предпросмотр:")}</div>
+    <iframe class="wg-prev" id="wg_prev" title="${esc(t("Предпросмотр чата"))}" src="${esc(widgetUrl(true))}"></iframe></div>`;
+}
+function bindWidget(){
+  if (!$("#widgetcard")) return;
+  const upd = () => {
+    const w = S.widget;
+    w.max = +$("#wg_max").value || 8; w.fade = +$("#wg_fade").value || 0; w.cmd = $("#wg_cmd").checked;
+    w.bots = $("#wg_bots").value; w.size = +$("#wg_size").value || 1; w.accent = $("#wg_accent").value;
+    $("#wg_size").nextElementSibling.textContent = w.size;
+    try { localStorage.setItem("chatWidget", JSON.stringify(w)); } catch(e){}
+    $("#wg_url").value = widgetUrl();
+    clearTimeout(upd.h); upd.h = setTimeout(() => $("#wg_prev").src = widgetUrl(true), 400);
+  };
+  $("#widgetcard").querySelectorAll("input:not([readonly])").forEach(i => i.addEventListener("input", upd));
+  $("#wg_copy").onclick = async () => {
+    const inp = $("#wg_url"); inp.select();
+    try { await navigator.clipboard.writeText(inp.value); toast(t("Адрес скопирован")); }
+    catch(e){ try { document.execCommand("copy"); toast(t("Адрес скопирован")); } catch(_){ toast(t("Выделите адрес и скопируйте вручную")); } }
+  };
+}
 
 // ---------- вкладка «Помощник» (ИИ-чат) ----------
 const AI_TOOLS = {get_status:"Смотрю состояние программы", get_settings:"Читаю настройки", list_obs:"Смотрю сцены и источники OBS",
@@ -1759,6 +2013,7 @@ function connect(){
       S.status = m.status || {};
       S.log = m.history.filter(x => x.type === "log").slice(-300);
       S.clips = m.history.filter(x => x.type === "clip");
+      S.chat = m.chat || [];
       render();
     } else if (m.type === "status") {
       const prev = JSON.stringify(S.status); S.status = m.status; pills();
@@ -1785,6 +2040,12 @@ function connect(){
       S.auth = m.done ? null : m; if (m.done) toast(t("Вход в Twitch выполнен"));
       if (S.tab === "dash" || S.tab === "twitch") render();
       if (W.on && WSTEPS[W.step] === "twitch") wizRender();
+    } else if (m.type === "chat") {
+      S.chat.push(m); if (S.chat.length > 100) S.chat.shift(); renderChat();
+    } else if (m.type === "chat_clear") {
+      S.chat = S.chat.filter(x => !chatRemoved(x, m)); renderChat();
+    } else if (m.type === "tts") {
+      S.tts = m.speaking ? m : {speaking: false, pending: m.pending}; renderTtsNow();
     } else if (m.type === "assistant") {
       onAiEvent(m);
     } else if (m.type === "raid") {

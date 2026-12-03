@@ -271,11 +271,11 @@ class Features:
         for r in self.cfg["rewards"]:
             if r.get("title", "").strip().lower() == title.strip().lower():
                 print(f">>> НАГРАДА «{title}» от {user}: {r.get('action')}")
-                await self.reward_action(r, user)
+                await self.reward_action(r, user, ev.get("user_input", ""))
                 return
         print(f"[награды] «{title}» от {user}: действие не настроено")
 
-    async def reward_action(self, r: dict, user: str = "") -> None:
+    async def reward_action(self, r: dict, user: str = "", text: str = "") -> None:
         action, target = r.get("action", ""), r.get("target", "")
         secs = float(r.get("seconds") or 0)
         try:
@@ -304,6 +304,9 @@ class Features:
                 play_sound({"sound": True, "sound_file": target})
             elif action in ("clip", "marker"):
                 await self.app.queue.put(Trigger(action, "reward", f"награда от {user}"))
+            elif action == "tts":  # озвучить текст, который написал зритель
+                if self.app.tts.say(user, text) and self.app.tts.pending > 1:
+                    print(f"    озвучка в очереди (впереди {self.app.tts.pending - 1})")
             else:
                 print(f"[награды] неизвестное действие «{action}»")
         except Exception as e:
@@ -324,9 +327,10 @@ class Features:
             if title.lower() in existing:
                 skipped.append(title)
                 continue
+            tts = r.get("action") == "tts"
             err = await tw.create_reward(title, int(r.get("cost") or 100),
-                                         prompt=r.get("prompt", ""),
-                                         cooldown=int(r.get("cooldown") or 0))
+                                         prompt=r.get("prompt", "") or ("Напишите, что сказать голосом" if tts else ""),
+                                         cooldown=int(r.get("cooldown") or 0), input_required=tts)
             (failed.append(f"{title}: {err}") if err else created.append(title))
         print(f"[награды] создано: {', '.join(created) or 'ничего'}; "
               f"уже были: {len(skipped)}; ошибки: {'; '.join(failed) or 'нет'}")

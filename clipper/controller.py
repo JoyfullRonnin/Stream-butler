@@ -28,6 +28,11 @@ class Controller:
         # как закрыть программу целиком (окно или фоновый режим); задаёт __main__
         self.request_exit = None
         self.assistant = None  # ИИ-помощник панели, создаётся при первом обращении
+        # озвучка сообщений: настройки голоса читаются из файла при каждом
+        # сообщении, поэтому меняются из панели без перезапуска
+        from .tts import Speaker
+        self.tts = Speaker(lambda: load_config(self.config_path)["tts"],
+                           publish=lambda **kw: self.bus.publish("tts", **kw))
 
     # --- управление из панели ----------------------------------------------
     def restart(self) -> None:
@@ -198,7 +203,7 @@ class Controller:
         self._restart.clear()
         try:
             self.cfg = load_config(self.config_path)
-            self.app = App(self.cfg, bus=self.bus, interactive_twitch=False)
+            self.app = App(self.cfg, bus=self.bus, interactive_twitch=False, tts=self.tts)
         except Exception as e:
             self._fail(e)
             await self._restart.wait()

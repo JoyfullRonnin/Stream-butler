@@ -21,25 +21,27 @@ if TYPE_CHECKING:
     from ..controller import Controller
 
 HERE = Path(__file__).parent
-BUILTIN_OVERLAYS = ("replay", "cover", "deaths")
+BUILTIN_OVERLAYS = ("replay", "cover", "deaths", "chat")
+# (раздел, секрет, признак «задан») — секреты в панель не отдаются
+SECRET_FIELDS = (("obs", "password", "has_password"), ("assistant", "api_key", "has_api_key"),
+                 ("tts", "elevenlabs_key", "has_elevenlabs_key"))
 
 
 def public_config(cfg: dict) -> dict:
-    """Конфиг для панели и MCP: без пароля OBS и ключа API помощника (только
-    признак, что они заданы)."""
+    """Конфиг для панели и MCP: без паролей и ключей (только признак, что
+    они заданы: has_password, has_api_key, has_elevenlabs_key)."""
     out = copy.deepcopy(cfg)
-    out["obs"]["has_password"] = bool(out["obs"].get("password"))
-    out["obs"]["password"] = ""
-    ai = out.get("assistant")
-    if isinstance(ai, dict):
-        ai["has_api_key"] = bool(ai.get("api_key"))
-        ai["api_key"] = ""
+    for section, secret, flag in SECRET_FIELDS:
+        part = out.get(section)
+        if isinstance(part, dict):
+            part[flag] = bool(part.get(secret))
+            part[secret] = ""
     return out
 
 
 def clean_changes(changes: dict) -> dict:
     """Пустой пароль (и ключ API помощника) из панели значит «не менять»."""
-    for section, secret, flag in (("obs", "password", "has_password"), ("assistant", "api_key", "has_api_key")):
+    for section, secret, flag in SECRET_FIELDS:
         part = changes.get(section)
         if isinstance(part, dict):
             part.pop(flag, None)
@@ -97,7 +99,7 @@ def make_app(ctl: Controller) -> web.Application:
         await ws.prepare(request)
         q = ctl.bus.subscribe()
         await ws.send_json({"type": "hello", "status": ctl.bus.status,
-                            "history": list(ctl.bus.history)})
+                            "history": list(ctl.bus.history), "chat": list(ctl.bus.chat)})
 
         async def pump():
             while True:
@@ -249,6 +251,85 @@ def make_app(ctl: Controller) -> web.Application:
         except Exception as e:
             return web.json_response({"ok": False, "error": str(e)}, status=400)
         return web.json_response({"ok": True, "paths": written})
+
+    # --- озвучка сообщений ---------------------------------------------------
+    TTS_FIELDS = {"enabled": bool, "engine": str, "voice": str, "rate": int, "volume": int,
+                  "template": str, "max_chars": int, "filter_links": bool, "banned_words": list,
+                  "skip_command": str, "elevenlabs_voice": str, "elevenlabs_model": str}
+
+    def tts_settings() -> dict:
+        from ..config import load_config
+        return load_config(ctl.config_path)["tts"]
+
+    @routes.get("/api/tts")
+    async def tts_state(request):
+        from ..tts import ELEVEN_MODELS, windows_voices
+        if getattr(ctl, "_win_voices", None) is None:
+            ctl._win_voices = await asyncio.to_thread(windows_voices)
+        s = tts_settings()
+        pub = {k: v for k, v in s.items() if k != "elevenlabs_key"}
+        return web.json_response({"settings": {**pub, "has_elevenlabs_key": bool(s.get("elevenlabs_key"))},
+                                  "windows_voices": ctl._win_voices, "eleven_models": ELEVEN_MODELS,
+                                  "speaking": ctl.tts.current is not None, "pending": ctl.tts.pending})
+
+    @routes.post("/api/tts/settings")
+    async def tts_settings_set(request):
+        """Настройки озвучки применяются сразу, без перезапуска программы."""
+        from ..config import save_config
+        data = await request.json()
+        changes = {}
+        for k, kind in TTS_FIELDS.items():
+            if k not in data:
+                continue
+            v = data[k]
+            try:
+                changes[k] = ([str(x).strip() for x in v if str(x).strip()] if kind is list
+                              else kind(v) if kind is not str else str(v).strip())
+            except (TypeError, ValueError):
+                return web.json_response({"ok": False, "error": f"неверное значение: {k}"}, status=400)
+        if changes.get("engine", "windows") not in ("windows", "elevenlabs"):
+            return web.json_response({"ok": False, "error": "неизвестный голос"}, status=400)
+        if data.get("elevenlabs_key"):
+            changes["elevenlabs_key"] = str(data["elevenlabs_key"]).strip()
+        if data.get("clear_key"):
+            changes["elevenlabs_key"] = ""
+        try:
+            save_config(ctl.config_path, {"tts": changes})
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=400)
+        return web.json_response({"ok": True})
+
+    @routes.post("/api/tts/eleven-voices")
+    async def tts_eleven_voices(request):
+        from ..tts import TtsError, eleven_voices
+        import httpx
+        key = str((await request.json()).get("key", "")).strip() or tts_settings().get("elevenlabs_key", "")
+        if not key:
+            return web.json_response({"ok": False, "error": "вставьте ключ ElevenLabs"}, status=400)
+        try:
+            with httpx.Client() as http:
+                voices = await asyncio.to_thread(eleven_voices, http, key)
+        except TtsError as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=400)
+        except httpx.HTTPError as e:
+            return web.json_response({"ok": False, "error": f"ElevenLabs не отвечает ({e})"}, status=502)
+        return web.json_response({"ok": True, "voices": voices})
+
+    @routes.post("/api/tts/test")
+    async def tts_test(request):
+        text = str((await request.json()).get("text", "")).strip() or "Проверка озвучки"
+        said = ctl.tts.say("Stream Butler", text, force=True)
+        if not said:
+            return web.json_response({"ok": False, "error": "сообщение отфильтровано"}, status=400)
+        return web.json_response({"ok": True, "text": said})
+
+    @routes.post("/api/tts/skip")
+    async def tts_skip(request):
+        return web.json_response({"ok": True, "skipped": ctl.tts.skip()})
+
+    @routes.post("/api/tts/clear")
+    async def tts_clear(request):
+        return web.json_response({"ok": True, "cleared": ctl.tts.clear()})
 
     # --- ИИ-помощник в панели ------------------------------------------------
     def assistant():

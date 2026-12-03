@@ -181,10 +181,12 @@ class TwitchAPI:
         return r.json().get("data", [])
 
     async def create_reward(self, title: str, cost: int, prompt: str = "",
-                            cooldown: int = 0) -> str | None:
+                            cooldown: int = 0, input_required: bool = False) -> str | None:
         """Создаёт награду. Возвращает текст ошибки или None, если всё хорошо."""
         body = {"title": title[:45], "cost": max(1, cost), "is_enabled": True,
                 "should_redemptions_skip_request_queue": True}
+        if input_required:  # зритель пишет текст (например, для озвучки)
+            body["is_user_input_required"] = True
         if prompt:
             body["prompt"] = prompt[:200]
         if cooldown > 0:

@@ -11,6 +11,7 @@ from .audio import MicListener
 from .bus import Bus
 from .obs import error_text as obs_error_text
 from .chat import run_chat
+from .chatfeed import to_feed
 from .detector import MomentDetector
 from .events import ChatMessage, Trigger
 from .feedback import play_sound
@@ -96,10 +97,16 @@ class CsvLog:
 
 
 class App:
-    def __init__(self, cfg: dict, bus: Bus | None = None, interactive_twitch: bool = True):
+    def __init__(self, cfg: dict, bus: Bus | None = None, interactive_twitch: bool = True, tts=None):
         self.cfg = cfg
         # без панели шина просто никуда не шлёт (нет цикла)
         self.bus = bus or Bus()
+        # озвучка живёт у контроллера (её очередь переживает перезапуск после
+        # сохранения настроек); без контроллера — своя
+        if tts is None:
+            from .tts import Speaker
+            tts = Speaker(lambda: self.cfg["tts"])
+        self.tts = tts
         # в консольном режиме вход в Twitch спрашивается прямо при запуске,
         # с панелью он запускается кнопкой и не блокирует старт
         self.interactive_twitch = interactive_twitch
@@ -166,7 +173,7 @@ class App:
             await f.death(0, absolute=int(value or 0))
         elif kind == "reward_test":  # проверить действие награды без Twitch
             f.reward_alert()
-            await f.reward_action(value or {}, "панель")
+            await f.reward_action(value or {}, "панель", "Проверка озвучки")
         elif kind == "reward_sound":  # прослушать звук награды
             f.reward_alert()
         elif kind == "camfx":  # кнопка эффекта камеры на пульте
@@ -251,10 +258,19 @@ class App:
         if self.loop:
             self.loop.call_soon_threadsafe(self.detector.add_loud)
 
+    def _on_chat_clear(self, what: dict) -> None:
+        """Модератор удалил сообщение или забанил зрителя: убрать из ленты и виджета."""
+        self.bus.publish("chat_clear", platform="twitch", **what)
+
     def _on_chat(self, msg: ChatMessage) -> None:
+        self.bus.publish("chat", **to_feed(msg))
         self.detector.add_chat(msg.text)
         cc = self.cfg["chat"]
         cmd = msg.text.strip().split(" ", 1)[0].lower()
+        if msg.is_mod and cmd.startswith("!"):  # настройки озвучки меняются без перезапуска
+            skip = (self.tts.get_cfg().get("skip_command") or "").lower()
+            if skip and cmd == skip and self.tts.skip():
+                print(f"[озвучка] {msg.user} пропустил сообщение")
         allowed = msg.is_mod or not cc["commands_mods_only"]
         is_clip = cmd in [c.lower() for c in cc["commands_clip"]]
         if allowed and is_clip:
@@ -458,7 +474,7 @@ class App:
         channel = cfg["twitch"]["channel"] or (self.twitch.login if self.twitch else "")
         if cfg["chat"]["enabled"] and channel:
             tasks.append(run_chat(channel, self._on_chat, on_status=lambda ok: self.bus.set_status(
-                "chat", ok=ok, channel=channel)))
+                "chat", ok=ok, channel=channel), on_clear=self._on_chat_clear))
         else:
             self.bus.set_status("chat", ok=False, channel="",
                                 off="выключен" if not cfg["chat"]["enabled"] else "нет канала")

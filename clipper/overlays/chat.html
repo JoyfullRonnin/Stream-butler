@@ -1,0 +1,128 @@
+<!doctype html>
+<!--
+  Чат для OBS в пиксельном стиле (браузерный источник, прозрачный фон).
+  Адрес: http://127.0.0.1:8765/overlay/chat — сообщения приходят от программы
+  по WebSocket; удалённые модераторами сообщения и баны пропадают и здесь.
+  Параметры адреса (их собирает панель, вкладка «Чат»):
+    max=8         сколько сообщений на экране
+    fade=0        через сколько секунд сообщение исчезает (0 — не исчезает)
+    cmd=0         показывать команды вида !clip (1 — да)
+    bots=a,b      ники, которые не показывать (боты)
+    size=1        масштаб
+    accent=9146ff цвет рамки
+    demo=1        показать пример без программы
+  Размер источника в OBS: например, 600×900.
+-->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rubik:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--accent:#9146ff; --size:1; --px:calc(2px*var(--size)); --bg:rgba(14,16,28,.86)}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+  body{font-family:Rubik,"Segoe UI",sans-serif;font-weight:500;color:#f1f0f8;-webkit-font-smoothing:antialiased}
+  .list{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;justify-content:flex-end;
+    gap:calc(8px*var(--size));padding:calc(10px*var(--size))}
+  .msg{position:relative;padding:calc(9px*var(--size)) calc(12px*var(--size)) calc(10px*var(--size));
+    background:var(--bg);font-size:calc(20px*var(--size));line-height:1.35;word-break:break-word;
+    --c:calc(var(--px)*3);
+    clip-path:polygon(0 var(--c),var(--c) var(--c),var(--c) 0,calc(100% - var(--c)) 0,calc(100% - var(--c)) var(--c),
+      100% var(--c),100% calc(100% - var(--c)),calc(100% - var(--c)) calc(100% - var(--c)),calc(100% - var(--c)) 100%,
+      var(--c) 100%,var(--c) calc(100% - var(--c)),0 calc(100% - var(--c)));
+    box-shadow:inset 0 0 0 var(--px) var(--accent), inset 0 calc(var(--px)*-3) 0 rgba(0,0,0,.45);
+    animation:in .35s steps(5) both}
+  .msg.out{animation:out .4s steps(4) forwards}
+  .head{display:flex;align-items:center;gap:calc(7px*var(--size));margin-bottom:calc(4px*var(--size))}
+  .name{font-family:"Press Start 2P",monospace;font-size:calc(13px*var(--size));-webkit-font-smoothing:none;
+    text-shadow:var(--px) var(--px) 0 rgba(0,0,0,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .role{font-family:"Press Start 2P",monospace;font-size:calc(9px*var(--size));padding:calc(3px*var(--size)) calc(5px*var(--size));
+    color:#fff;background:#555;-webkit-font-smoothing:none;flex:none}
+  .role.broadcaster{background:#c9243a} .role.moderator{background:#1f8a4c} .role.vip{background:#b0329a}
+  .pf{width:calc(10px*var(--size));height:calc(10px*var(--size));flex:none;image-rendering:pixelated}
+  .emote{height:1.6em;vertical-align:middle;margin:0 .05em}
+  @keyframes in{from{transform:translateX(-110%)}to{transform:none}}
+  @keyframes out{to{opacity:0;transform:translateX(-110%)}}
+  @media (prefers-reduced-motion: reduce){ .msg,.msg.out{animation:none} }
+</style>
+</head>
+<body>
+<div class="list" id="list"></div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const MAX = Math.max(1, Math.min(50, +q.get("max") || 8));
+  const FADE = Math.max(0, +q.get("fade") || 0);
+  const SHOW_CMD = q.get("cmd") === "1";
+  const BOTS = new Set((q.get("bots") ?? "nightbot,streamelements,moobot,wizebot").toLowerCase().split(",").map(s => s.trim()).filter(Boolean));
+  const ROLES = {broadcaster: "СТРИМЕР", moderator: "МОД", vip: "VIP"};
+  const PF = {twitch: "#9146ff"};
+  if (/^[0-9a-f]{6}$/i.test(q.get("accent") || "")) document.documentElement.style.setProperty("--accent", "#" + q.get("accent"));
+  if (+q.get("size") > 0) document.documentElement.style.setProperty("--size", Math.min(4, +q.get("size")));
+  const list = document.getElementById("list");
+
+  // тёмные цвета ников на тёмной плашке не читаются: осветляем
+  function readable(c){
+    if (!/^#[0-9a-f]{6}$/i.test(c || "")) return "#c9b6ff";
+    let [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+    const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    if (lum < 0.45) { const k = (0.45 - lum) / 0.45 * 0.75; [r, g, b] = [r, g, b].map(v => Math.round(v + (255 - v) * k)); }
+    return `rgb(${r},${g},${b})`;
+  }
+  function show(m){
+    if (!m || BOTS.has((m.user || "").toLowerCase())) return;
+    if (!SHOW_CMD && (m.text || "").trim().startsWith("!")) return;
+    const el = document.createElement("div");
+    el.className = "msg";
+    Object.assign(el.dataset, {id: m.id || "", user: (m.user || "").toLowerCase(), uid: m.user_id || "", pf: m.platform || ""});
+    const head = document.createElement("div"); head.className = "head";
+    const pf = document.createElement("i"); pf.className = "pf"; pf.style.background = PF[m.platform] || "#888"; head.append(pf);
+    if (ROLES[m.role]) { const r = document.createElement("span"); r.className = "role " + m.role; r.textContent = ROLES[m.role]; head.append(r); }
+    const name = document.createElement("span"); name.className = "name"; name.textContent = m.user || "";
+    name.style.color = readable(m.color); head.append(name);
+    const body = document.createElement("div");
+    for (const p of (m.parts || [{t: m.text || ""}])) {
+      if (p.e) { const img = document.createElement("img"); img.className = "emote"; img.src = p.e; img.alt = p.n || ""; body.append(img); }
+      else body.append(document.createTextNode(p.t || ""));
+    }
+    el.append(head, body);
+    list.append(el);
+    while (list.children.length > MAX) list.firstElementChild.remove();
+    if (FADE) setTimeout(() => remove(el), FADE * 1000);
+  }
+  function remove(el){ if (!el.isConnected || el.classList.contains("out")) return;
+    el.classList.add("out"); setTimeout(() => el.remove(), 450); }
+  function clear(w){
+    for (const el of [...list.children]) {
+      if (w.platform && el.dataset.pf && w.platform !== el.dataset.pf) continue;
+      if (w.all || (w.id && el.dataset.id === w.id) || (w.user_id && el.dataset.uid === w.user_id)
+          || (!w.id && !w.user_id && w.user && el.dataset.user === w.user.toLowerCase())) el.remove();
+    }
+  }
+
+  if (q.get("demo")) {
+    const demo = [
+      {user: "nedomeaso", role: "broadcaster", color: "#ff4f6b", text: "Всем привет! Сегодня проходим босса"},
+      {user: "PixelFox", color: "#1e90ff", text: "О, наконец-то стрим Kappa", parts: [{t: "О, наконец-то стрим "}, {e: "https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/2.0", n: "Kappa"}]},
+      {user: "ModeratorBob", role: "moderator", color: "#2ecc71", text: "Не забываем про правила чата"},
+      {user: "night_owl", role: "vip", color: "#0000ff", text: "джарвис клип этого момента пожалуйста"},
+      {user: "Gamer228", color: "#daa520", text: "Сколько уже смертей? 😅"},
+    ];
+    let i = 0; const tick = () => { show({platform: "twitch", ...demo[i++ % demo.length]}); };
+    for (let k = 0; k < Math.min(MAX, 4); k++) tick();
+    setInterval(tick, 2500);
+  } else connect();
+
+  function connect(){
+    if (location.protocol === "file:") return;
+    const ws = new WebSocket(`ws://${location.host}/ws`);
+    ws.onmessage = e => {
+      const m = JSON.parse(e.data);
+      if (m.type === "hello") { list.textContent = ""; (m.chat || []).slice(-MAX).forEach(show); }
+      else if (m.type === "chat") show(m);
+      else if (m.type === "chat_clear") clear(m);
+    };
+    ws.onclose = () => setTimeout(connect, 2000);
+  }
+</script>
+</body>
+</html>

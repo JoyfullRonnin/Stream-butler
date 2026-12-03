@@ -14,6 +14,7 @@ from collections import deque
 
 # события, которые панель должна увидеть и после переподключения
 _KEEP = {"log", "clip"}
+CHAT_HISTORY = 100
 
 
 class Bus:
@@ -21,6 +22,8 @@ class Bus:
         self.loop: asyncio.AbstractEventLoop | None = None
         self._subs: set[asyncio.Queue] = set()
         self.history: deque[dict] = deque(maxlen=history)
+        # последние сообщения чата: панель и виджет OBS получают их при подключении
+        self.chat: deque[dict] = deque(maxlen=CHAT_HISTORY)
         self.status: dict = {}
         # мастер: до этого времени голосовые команды только показываются,
         # а не выполняются (с запасом: если страницу закрыли, режим сам выключится)
@@ -57,6 +60,12 @@ class Bus:
     def _fanout(self, msg: dict) -> None:
         if msg["type"] in _KEEP:
             self.history.append(msg)
+        elif msg["type"] == "chat":
+            self.chat.append(msg)
+        elif msg["type"] == "chat_clear":
+            from .chatfeed import removed
+            keep = [m for m in self.chat if not removed(m, msg)]
+            self.chat.clear(); self.chat.extend(keep)
         for q in list(self._subs):
             try:
                 q.put_nowait(msg)

@@ -147,6 +147,12 @@ DEFAULTS: dict = {
            "lang": "", "check_updates": True,
            # мастер первой настройки пройден (в старых конфигах ключа нет — значит пройден)
            "setup_done": False},
+    # озвучка сообщений (награда с действием tts): голос Windows или ElevenLabs
+    # (свой ключ; ключ хранится только здесь и в панель не отдаётся)
+    "tts": {"enabled": True, "engine": "windows", "voice": "", "rate": 0, "volume": 100,
+            "template": "{user} говорит: {text}", "max_chars": 200, "filter_links": True,
+            "banned_words": [], "skip_command": "!skip",
+            "elevenlabs_key": "", "elevenlabs_voice": "", "elevenlabs_model": "eleven_flash_v2_5"},
     # ИИ-помощник в панели: provider = anthropic (ключ API пользователя) или
     # ollama (локальная модель). Ключ хранится только здесь и в панель не отдаётся
     "assistant": {"provider": "anthropic", "api_key": "", "model": "claude-opus-5-5",
@@ -265,25 +271,30 @@ def save_config(path: str | Path, changes: dict) -> None:
 
 
 # --- перенос настроек на другой ПК ------------------------------------------
+# пароли и ключи: не уходят в файл переноса и в панель (раздел, ключ)
+SECRETS = (("obs", "password"), ("assistant", "api_key"), ("tts", "elevenlabs_key"))
+
+
 def export_config(path: str | Path) -> str:
-    """Текст config.toml без пароля OBS и ключа API помощника (токен Twitch
-    лежит отдельно и сюда не попадает)."""
+    """Текст config.toml без паролей и ключей (SECRETS); токен Twitch лежит
+    отдельно и сюда не попадает."""
     import tomlkit
     p = Path(path)
     doc = tomlkit.parse(p.read_text("utf-8") if p.exists() else "")
     obs = doc.get("obs")
     if obs is not None and "password" in obs:
         del obs["password"]
-    ai = doc.get("assistant")
-    if ai is not None and "api_key" in ai:
-        del ai["api_key"]
+    for section, key in SECRETS:
+        part = doc.get(section)
+        if part is not None and key in part:
+            del part[key]
     return tomlkit.dumps(doc)
 
 
 def import_config(path: str | Path, text: str) -> None:
     """Заменяет config.toml присланным текстом. Старый файл сохраняется как
-    config.toml.bak, пароль OBS и ключ API помощника остаются прежними, если
-    в файле их нет."""
+    config.toml.bak, пароли и ключи (SECRETS) остаются прежними, если в файле
+    их нет."""
     import tomlkit
     data = tomllib.loads(text)  # бросит ошибку, если файл битый
     if not isinstance(data, dict) or not any(k in DEFAULTS for k in data):
@@ -292,16 +303,12 @@ def import_config(path: str | Path, text: str) -> None:
     doc = tomlkit.parse(text)
     if p.exists():
         old = tomllib.loads(p.read_text("utf-8"))
-        pwd = old.get("obs", {}).get("password", "")
-        if pwd and not data.get("obs", {}).get("password"):
-            if "obs" not in doc:
-                doc["obs"] = tomlkit.table()
-            doc["obs"]["password"] = pwd
-        key = old.get("assistant", {}).get("api_key", "")
-        if key and not data.get("assistant", {}).get("api_key"):
-            if "assistant" not in doc:
-                doc["assistant"] = tomlkit.table()
-            doc["assistant"]["api_key"] = key
+        for section, key in SECRETS:
+            value = old.get(section, {}).get(key, "")
+            if value and not data.get(section, {}).get(key):
+                if section not in doc:
+                    doc[section] = tomlkit.table()
+                doc[section][key] = value
         p.with_name(p.name + ".bak").write_text(p.read_text("utf-8"), "utf-8")
     p.write_text(tomlkit.dumps(doc), "utf-8")
 

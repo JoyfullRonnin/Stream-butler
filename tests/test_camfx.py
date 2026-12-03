@@ -231,12 +231,14 @@ class TestRewardsSync(unittest.IsolatedAsyncioTestCase):
 
         class Tw:
             created = []
+            inputs = {}
 
             async def list_rewards(self):
                 return [{"title": "Пиксели"}]
 
-            async def create_reward(self, title, cost, prompt="", cooldown=0):
+            async def create_reward(self, title, cost, prompt="", cooldown=0, input_required=False):
                 Tw.created.append((title, cost, cooldown))
+                Tw.inputs[title] = (input_required, prompt)
                 return "дубликат" if title == "Плохая" else None
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -247,10 +249,13 @@ class TestRewardsSync(unittest.IsolatedAsyncioTestCase):
                 {"title": "DVD", "action": "cam_dvd", "cost": 500, "cooldown": 120},
                 {"title": "Плохая", "action": "cam_spin", "cost": 1},
                 {"title": "", "action": "cam_bw"},
+                {"title": "Сказать голосом", "action": "tts", "cost": 300},
             ]
             res = await Features(app).sync_rewards()
         self.assertEqual(res["skipped"], ["пиксели"])
-        self.assertEqual(res["created"], ["DVD"])
+        self.assertEqual(res["created"], ["DVD", "Сказать голосом"])
+        self.assertEqual(Tw.inputs["DVD"], (False, ""))
+        self.assertTrue(Tw.inputs["Сказать голосом"][0])  # зритель пишет текст для озвучки
         self.assertEqual(len(res["failed"]), 1)
         self.assertIn(("DVD", 500, 120), Tw.created)
 

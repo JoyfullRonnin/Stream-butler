@@ -18,3 +18,10 @@ class ChatMessage:
     user: str
     text: str
     is_mod: bool = False
+    # для ленты чата в панели и виджета в OBS
+    platform: str = "twitch"
+    id: str = ""
+    user_id: str = ""
+    color: str = ""
+    role: str = ""        # broadcaster / moderator / vip / subscriber
+    emotes: list = field(default_factory=list)  # [(начало, конец, адрес картинки)]
