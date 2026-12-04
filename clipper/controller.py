@@ -30,10 +30,12 @@ class Controller:
         self.assistant = None  # ИИ-помощник панели, создаётся при первом обращении
         # озвучка сообщений: настройки голоса читаются из файла при каждом
         # сообщении, поэтому меняются из панели без перезапуска
-        from .tts import Speaker
+        from .paths import data_home
+        from .tts import Speaker, ViewerVoices
         self.tts = Speaker(lambda: load_config(self.config_path)["tts"],
                            publish=lambda **kw: self.bus.publish("tts", **kw),
-                           emit=self.bus.publish)
+                           emit=self.bus.publish,
+                           choices=ViewerVoices(data_home() / "tts_voices.json"))
 
     # --- управление из панели ----------------------------------------------
     def restart(self) -> None:

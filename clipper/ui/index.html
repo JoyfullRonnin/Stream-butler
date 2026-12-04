@@ -584,11 +584,9 @@ const I18N = {en: {
 "В таблице наград ещё нет озвучки.":"There is no text-to-speech reward in the table yet.",
 "+ Добавить награду «Сказать голосом»":"+ Add the “Say it out loud” reward",
 "Озвучка включена":"Text-to-speech on",
-"Голос Windows (бесплатно)":"Windows voice (free)",
 "ElevenLabs (свой ключ)":"ElevenLabs (your own key)",
 "Голос Windows":"Windows voice",
 "По умолчанию":"Default",
-"Голоса берутся из Windows: «Параметры → Время и язык → Речь». Для русского нужен голос с ru-RU, например Irina.":"Voices come from Windows: Settings → Time & language → Speech. For Russian you need an ru-RU voice such as Irina.",
 "Скорость":"Speed",
 "Ключ ElevenLabs":"ElevenLabs key",
 "Ключ создаётся в профиле ElevenLabs, раздел API Keys. На бесплатном тарифе около 10 тысяч символов в месяц, и только для некоммерческого использования. Если ключ не сработает, сообщение прочитает голос Windows.":"Create a key in your ElevenLabs profile under API Keys. The free plan gives about 10 thousand characters a month, for non-commercial use only. If the key fails, the Windows voice reads the message.",
@@ -628,7 +626,28 @@ const I18N = {en: {
 "Адрес скопирован":"Address copied",
 "Выделите адрес и скопируйте вручную":"Select the address and copy it manually",
 "Озвучить сообщение":"Read message aloud",
-"текст пишет зритель":"the viewer types the text",
+"+ Добавить голос":"+ Add a voice",
+"«{c}» — бот ответит в чат списком голосов; «{c} дмитрий» — сообщения зрителя будут читаться этим голосом; «{c} сброс» — обычный голос. В таблице наград в поле «Цель» у озвучки можно вписать голос из списка: такая награда всегда читает им.":"“{c}”: the bot replies in chat with the list of voices; “{c} dmitry”: the viewer's messages are read in that voice; “{c} reset”: back to the normal voice. In the rewards table, put a voice from this list into the Target field of a read-aloud reward to make it always use that voice.",
+"Высота, %":"Pitch, %",
+"Голос Edge":"Edge voice",
+"Голос Windows (бесплатно, без интернета)":"Windows voice (free, offline)",
+"Голоса Microsoft Edge (бесплатно, через интернет)":"Microsoft Edge voices (free, online)",
+"Голоса берутся из Windows: «Параметры → Время и язык → Речь». Для русского нужен голос с ru-RU: Irina, Pavel. Сторонние пакеты голосов (например, RHVoice) появятся здесь сами.":"Voices come from Windows: Settings → Time & language → Speech. For Russian you need an ru-RU voice: Irina, Pavel. Third-party voice packs (such as RHVoice) show up here on their own.",
+"Голоса для зрителей":"Voices for viewers",
+"Движок":"Engine",
+"Другие языки":"Other languages",
+"Зрители выбирают голос":"Viewers pick a voice",
+"Имя":"Name",
+"Команда выбора":"Pick command",
+"Многоязычные (читают и по-русски)":"Multilingual (also read Russian)",
+"Нейросетевые голоса функции «Читать вслух» из Microsoft Edge. Ключ не нужен, но доступ неофициальный и через интернет: голос иногда не отвечает, тогда сообщение прочитает голос Windows.":"Neural voices from Microsoft Edge's Read aloud feature. No key needed, but the access is unofficial and online: a voice sometimes doesn't respond, and then the Windows voice reads the message.",
+"Послушать":"Listen",
+"Русские":"Russian",
+"Скорость, %":"Speed, %",
+"Этого голоса нет на ПК: прочитает обычный.":"This voice is not on this PC: the normal one will read.",
+"голос зрителя":"viewer's voice",
+"имя для команды":"name for the command",
+"новый":"new",
 }};
 
 "use strict";
@@ -1569,6 +1588,7 @@ function rewardsTab(){
     api("/api/tts").then(i => { S.ttsInfo = i; if (S.tab === "rewards") rewardsTab(); }).catch(() => {}).finally(() => rewardsTab.loading = false); }
   const ACT = actions();
   $("#main").innerHTML = datalists() + `<datalist id="dl_any">${[...(S.meta.inputs||[]), ...(S.meta.scenes||[])].map(s => `<option value="${esc(s)}">`).join("")}</datalist>
+    <datalist id="dl_tts">${((S.ttsInfo || {}).settings?.presets || []).map(p => `<option value="${esc(p.name)}">`).join("")}</datalist>
     <div class="card"><h3>${t("Звук при покупке награды")}</h3>
       <div class="field"><label for="ra_on">${t("Играть звук")}</label><div><label class="switch"><input type="checkbox" id="ra_on" ${S.cfg.reward_alert?.enabled ? "checked" : ""}><span></span></label></div>
         <div class="help">${t("Чтобы вы слышали, что зритель что-то купил. Звук идёт в устройство вывода Windows: если OBS захватывает «Звук рабочего стола» с него же, его услышат и зрители.")}</div></div>
@@ -1580,7 +1600,7 @@ function rewardsTab(){
     rows.map((r, i) => { const cam = (r.action || "").startsWith("cam_"), tts = r.action === "tts"; return `<tr>
       <td><input data-i="${i}" data-k="title" value="${esc(r.title)}"></td>
       <td><select data-i="${i}" data-k="action">${ACT.map(([k, n]) => `<option value="${k}" ${k === r.action ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></td>
-      <td><input data-i="${i}" data-k="target" list="dl_any" value="${esc(r.target)}" ${cam || tts ? "disabled" : ""} placeholder="${cam ? t("камера сама") : tts ? t("текст пишет зритель") : esc(tgtHint[r.action] || "")}"></td>
+      <td><input data-i="${i}" data-k="target" list="${tts ? "dl_tts" : "dl_any"}" value="${esc(r.target)}" ${cam ? "disabled" : ""} placeholder="${cam ? t("камера сама") : tts ? t("голос зрителя") : esc(tgtHint[r.action] || "")}"></td>
       <td style="width:4.8rem"><input data-i="${i}" data-k="seconds" type="number" min="0" max="600" value="${esc(r.seconds ?? 0)}"></td>
       <td style="width:5.6rem"><input data-i="${i}" data-k="cost" type="number" min="1" value="${esc(r.cost ?? 100)}"></td>
       <td style="width:5.6rem"><input data-i="${i}" data-k="cooldown" type="number" min="0" value="${esc(r.cooldown ?? 0)}"></td>
@@ -1711,9 +1731,10 @@ S.ttsInfo = null; S.elVoices = null;
 function ttsCard(){
   const i = S.ttsInfo;
   if (!i) return `<div class="card" id="ttscard"><h3>${t("Озвучка сообщений")}</h3><div class="empty">${t("Загрузка…")}</div></div>`;
-  const s = i.settings, el = s.engine === "elevenlabs", obs = s.output === "obs";
-  const wv = i.windows_voices || [];
+  const s = i.settings, eng = s.engine || "windows", el = eng === "elevenlabs", obs = s.output === "obs";
   const ev = S.elVoices || (s.elevenlabs_voice ? [{id: s.elevenlabs_voice, name: s.elevenlabs_voice}] : []);
+  S.ttsPresets ||= clone(s.presets || []);
+  loadEdgeVoices();
   const hasReward = (S.cfg.rewards || []).some(r => r.action === "tts");
   const range = (id, v, min, max, step = 1) => `<div class="range"><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><output>${esc(v)}</output></div>`;
   return `<div class="card" id="ttscard"><h3>${t("Озвучка сообщений")}</h3>
@@ -1721,13 +1742,17 @@ function ttsCard(){
     ${hasReward ? "" : `<div class="warn">${t("В таблице наград ещё нет озвучки.")} <button class="btn small" id="tts_addrw">${t("+ Добавить награду «Сказать голосом»")}</button></div>`}
     <div class="field"><label for="tts_on">${t("Озвучка включена")}</label><div><label class="switch"><input type="checkbox" id="tts_on" ${s.enabled ? "checked" : ""}><span></span></label></div></div>
     <div class="field"><label for="tts_engine">${t("Голос")}</label><div><select id="tts_engine">
-      <option value="windows" ${el ? "" : "selected"}>${t("Голос Windows (бесплатно)")}</option>
+      <option value="windows" ${eng === "windows" ? "selected" : ""}>${t("Голос Windows (бесплатно, без интернета)")}</option>
+      <option value="edge" ${eng === "edge" ? "selected" : ""}>${t("Голоса Microsoft Edge (бесплатно, через интернет)")}</option>
       <option value="elevenlabs" ${el ? "selected" : ""}>${t("ElevenLabs (свой ключ)")}</option></select></div></div>
-    <div id="tts_win" ${el ? "hidden" : ""}>
+    <div id="tts_win" ${eng === "windows" ? "" : "hidden"}>
       <div class="field"><label for="tts_voice">${t("Голос Windows")}</label><div><select id="tts_voice">
-        <option value="">${t("По умолчанию")}</option>${wv.map(v => `<option value="${esc(v.name)}" ${v.name === s.voice ? "selected" : ""}>${esc(v.name)} (${esc(v.lang)})</option>`).join("")}</select></div>
-        <div class="help">${t("Голоса берутся из Windows: «Параметры → Время и язык → Речь». Для русского нужен голос с ru-RU, например Irina.")}</div></div>
-      <div class="field"><label for="tts_rate">${t("Скорость")}</label><div>${range("tts_rate", s.rate ?? 0, -10, 10)}</div></div></div>
+        <option value="">${t("По умолчанию")}</option>${ttsVoiceOptions("windows", s.voice)}</select></div>
+        <div class="help">${t("Голоса берутся из Windows: «Параметры → Время и язык → Речь». Для русского нужен голос с ru-RU: Irina, Pavel. Сторонние пакеты голосов (например, RHVoice) появятся здесь сами.")}</div></div></div>
+    <div id="tts_edge" ${eng === "edge" ? "" : "hidden"}>
+      <div class="field"><label for="tts_edgevoice">${t("Голос Edge")}</label><div><select id="tts_edgevoice">${ttsVoiceOptions("edge", s.edge_voice)}</select></div>
+        <div class="help">${t("Нейросетевые голоса функции «Читать вслух» из Microsoft Edge. Ключ не нужен, но доступ неофициальный и через интернет: голос иногда не отвечает, тогда сообщение прочитает голос Windows.")}</div></div></div>
+    <div class="field" id="tts_ratefield" ${el ? "hidden" : ""}><label for="tts_rate">${t("Скорость")}</label><div>${range("tts_rate", s.rate ?? 0, -10, 10)}</div></div>
     <div id="tts_el" ${el ? "" : "hidden"}>
       <div class="field"><label for="tts_key">${t("Ключ ElevenLabs")}</label><div><input type="password" id="tts_key" autocomplete="off"
         placeholder="${esc(s.has_elevenlabs_key ? t("ключ сохранён") : "sk_…")}"></div>
@@ -1754,11 +1779,76 @@ function ttsCard(){
       <div class="help">${t("Через запятую. Сообщение с таким словом не читается.")}</div></div>
     <div class="field"><label for="tts_skipcmd">${t("Команда пропуска")}</label><div><input type="text" id="tts_skipcmd" value="${esc(s.skip_command)}"></div>
       <div class="help">${t("Вы или модератор пишете её в чат, чтобы оборвать текущее сообщение.")}</div></div>
+    <h4 style="margin:1.2rem 0 .3rem">${t("Голоса для зрителей")}</h4>
+    <div class="field"><label for="tts_choice">${t("Зрители выбирают голос")}</label><div><label class="switch"><input type="checkbox" id="tts_choice" ${s.voice_choice !== false ? "checked" : ""}><span></span></label></div></div>
+    <div class="field"><label for="tts_vcmd">${t("Команда выбора")}</label><div><input type="text" id="tts_vcmd" value="${esc(s.voice_command || "!голос")}"></div>
+      <div class="help">${t("«{c}» — бот ответит в чат списком голосов; «{c} дмитрий» — сообщения зрителя будут читаться этим голосом; «{c} сброс» — обычный голос. В таблице наград в поле «Цель» у озвучки можно вписать голос из списка: такая награда всегда читает им.", {c: esc(s.voice_command || "!голос")})}</div></div>
+    <div class="scroll-x"><table class="tbl" style="min-width:40rem"><thead><tr><th>${t("Имя")}</th><th>${t("Движок")}</th><th>${t("Голос")}</th><th>${t("Скорость, %")}</th><th>${t("Высота, %")}</th><th></th></tr></thead>
+      <tbody id="tts_presets">${ttsPresetRows()}</tbody></table></div>
+    <div class="btns" style="margin-top:.5rem"><button class="btn small" id="tts_padd">${t("+ Добавить голос")}</button></div>
     <div class="row" style="margin-top:.6rem"><button class="btn primary small" id="tts_save">${t("Сохранить")}</button>
       ${s.has_elevenlabs_key ? `<button class="btn small danger" id="tts_forget">${t("Удалить ключ")}</button>` : ""}
       <span class="hint grow" id="tts_state"></span></div>
     <div class="row" style="margin-top:.6rem"><input type="text" id="tts_text" class="inp grow" placeholder="${esc(t("Текст для проверки"))}">
       <button class="btn small" id="tts_test">${t("▶ Проверить")}</button><button class="btn small" id="tts_skip">${t("Пропустить")}</button></div></div>`;
+}
+// варианты <option> голосов движка; текущий голос остаётся, даже если его нет в списке
+function ttsVoiceOptions(engine, cur){
+  const i = S.ttsInfo || {};
+  let list;
+  if (engine === "windows") list = (i.windows_voices || []).map(v => ({id: v.id || v.name, group: "",
+    label: `${v.name} (${v.lang})${v.api === "onecore" ? " · " + t("новый") : ""}`}));
+  else if (engine === "edge") list = (S.edgeVoices || i.edge_fallback || []).map(v => ({id: v.id, label: `${v.name} (${v.lang})`,
+    group: v.lang.startsWith("ru") ? t("Русские") : v.id.includes("Multilingual") ? t("Многоязычные (читают и по-русски)") : t("Другие языки")}));
+  else list = (S.elVoices || []).map(v => ({id: v.id, label: v.name, group: ""}));
+  if (cur && !list.some(v => v.id === cur)) list.unshift({id: cur, label: cur, group: ""});
+  let h = "", g = "";
+  for (const v of list) {
+    if (v.group !== g) { if (g) h += "</optgroup>"; if (v.group) h += `<optgroup label="${esc(v.group)}">`; g = v.group; }
+    h += `<option value="${esc(v.id)}" ${v.id === cur ? "selected" : ""}>${esc(v.label)}</option>`;
+  }
+  return h + (g ? "</optgroup>" : "") || `<option value="">${t("сначала загрузите голоса")}</option>`;
+}
+function ttsPresetRows(){
+  const have = new Set(((S.ttsInfo || {}).windows_voices || []).map(v => v.id || v.name));
+  return (S.ttsPresets || []).map((p, k) => `<tr>
+    <td><input data-pi="${k}" data-pk="name" value="${esc(p.name)}" placeholder="${esc(t("имя для команды"))}"></td>
+    <td style="width:7.5rem"><select data-pi="${k}" data-pk="engine">${[["edge", "Edge"], ["windows", "Windows"], ["elevenlabs", "ElevenLabs"]].map(([v, n]) =>
+      `<option value="${v}" ${v === p.engine ? "selected" : ""}>${n}</option>`).join("")}</select></td>
+    <td><select data-pi="${k}" data-pk="voice">${ttsVoiceOptions(p.engine, p.voice)}</select>
+      ${p.engine === "windows" && p.voice && have.size && !have.has(p.voice) ? `<div class="help">${t("Этого голоса нет на ПК: прочитает обычный.")}</div>` : ""}</td>
+    <td style="width:5.4rem"><input type="number" data-pi="${k}" data-pk="speed" min="-50" max="100" step="5" value="${esc(p.speed || 0)}"></td>
+    <td style="width:5.4rem"><input type="number" data-pi="${k}" data-pk="pitch" min="-50" max="50" step="5" value="${esc(p.pitch || 0)}"></td>
+    <td style="white-space:nowrap"><button class="btn small" data-ptest="${k}" title="${esc(t("Послушать"))}">▶</button>
+      <button class="btn small danger" data-pdel="${k}">✕</button></td></tr>`).join("");
+}
+function bindPresetRows(){
+  const body = $("#tts_presets"); if (!body) return;
+  body.querySelectorAll("[data-pk]").forEach(el => el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => {
+    const p = S.ttsPresets[+el.dataset.pi], k = el.dataset.pk;
+    p[k] = ["speed", "pitch"].includes(k) ? +el.value : el.value;
+    if (k === "engine") { const sel = el.closest("tr").querySelector('[data-pk="voice"]'); sel.innerHTML = ttsVoiceOptions(p.engine, ""); p.voice = sel.value; }
+  }));
+  body.querySelectorAll("[data-pdel]").forEach(b => b.onclick = () => { S.ttsPresets.splice(+b.dataset.pdel, 1); body.innerHTML = ttsPresetRows(); bindPresetRows(); });
+  body.querySelectorAll("[data-ptest]").forEach(b => b.onclick = async () => {
+    try { const r = await api("/api/tts/test", {text: $("#tts_text").value, preset: S.ttsPresets[+b.dataset.ptest]});
+      $("#tts_state").textContent = t("Читаю: {x}", {x: r.text}); }
+    catch(e){ $("#tts_state").textContent = t("Не получилось: ") + e.message; }
+  });
+}
+// полный список голосов Edge грузится из интернета один раз; до этого — короткий встроенный
+function loadEdgeVoices(){
+  if (S.edgeVoices || loadEdgeVoices.busy) return;
+  loadEdgeVoices.busy = true;
+  api("/api/tts/edge-voices").then(r => {
+    if (r.offline) return;
+    S.edgeVoices = r.voices;
+    const ev = $("#tts_edgevoice"); if (ev) ev.innerHTML = ttsVoiceOptions("edge", ev.value);
+    document.querySelectorAll('#tts_presets tr').forEach((tr, k) => {
+      const p = (S.ttsPresets || [])[k], sel = tr.querySelector('[data-pk="voice"]');
+      if (p && sel && p.engine === "edge") sel.innerHTML = ttsVoiceOptions("edge", p.voice);
+    });
+  }).catch(() => {}).finally(() => loadEdgeVoices.busy = false);
 }
 function ttsObsState(){
   return (S.ttsInfo || {}).obs_players ? t("Источник в OBS подключён") : t("Источник в OBS не подключён: пока озвучка играет в колонки.");
@@ -1766,7 +1856,14 @@ function ttsObsState(){
 function bindTts(){
   if (!$("#tts_save")) return;
   const eng = $("#tts_engine"), out = $("#tts_out");
-  eng.onchange = () => { $("#tts_win").hidden = eng.value !== "windows"; $("#tts_el").hidden = eng.value !== "elevenlabs"; };
+  eng.onchange = () => { $("#tts_win").hidden = eng.value !== "windows"; $("#tts_edge").hidden = eng.value !== "edge";
+    $("#tts_el").hidden = eng.value !== "elevenlabs"; $("#tts_ratefield").hidden = eng.value === "elevenlabs"; };
+  bindPresetRows();
+  $("#tts_padd").onclick = () => {
+    S.ttsPresets.push({name: "", engine: "edge", voice: ((S.edgeVoices || S.ttsInfo.edge_fallback || [])[0] || {}).id || "", speed: 0, pitch: 0});
+    $("#tts_presets").innerHTML = ttsPresetRows(); bindPresetRows();
+    $("#tts_presets").querySelector("tr:last-child input")?.focus();
+  };
   out.onchange = () => { $("#tts_obs").hidden = out.value !== "obs"; $("#tts_dev_help").hidden = out.value === "obs"; };
   $("#ttscard").querySelectorAll(".range input").forEach(r => r.oninput = () => r.nextElementSibling.textContent = r.value);
   const add = $("#tts_addrw");
@@ -1786,8 +1883,10 @@ function bindTts(){
     const body = {enabled: $("#tts_on").checked, engine: eng.value, voice: $("#tts_voice").value, rate: +$("#tts_rate").value,
       volume: +$("#tts_vol").value, output: out.value, template: $("#tts_tpl").value, max_chars: +$("#tts_max").value,
       filter_links: $("#tts_links").checked, banned_words: $("#tts_ban").value.split(","), skip_command: $("#tts_skipcmd").value,
-      elevenlabs_voice: $("#tts_evoice").value, elevenlabs_model: $("#tts_model").value, elevenlabs_key: $("#tts_key").value.trim(), ...extra};
-    try { await api("/api/tts/settings", body); S.ttsInfo = await api("/api/tts");
+      elevenlabs_voice: $("#tts_evoice").value, elevenlabs_model: $("#tts_model").value, elevenlabs_key: $("#tts_key").value.trim(),
+      edge_voice: $("#tts_edgevoice").value, voice_choice: $("#tts_choice").checked, voice_command: $("#tts_vcmd").value,
+      presets: S.ttsPresets, ...extra};
+    try { await api("/api/tts/settings", body); S.ttsInfo = await api("/api/tts"); S.ttsPresets = null;
       // озвучка сохранена отдельно: в панели это не несохранённая правка
       if (S.orig?.tts) { const pub = {...S.ttsInfo.settings, elevenlabs_key: ""}; S.orig.tts = clone(pub); S.cfg.tts = clone(pub); dirty(); }
       rewardsTab(); toast(msg);

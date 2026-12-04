@@ -154,6 +154,20 @@ DEFAULTS: dict = {
             "banned_words": [], "skip_command": "!skip",
             # куда звук: device — колонки Windows, obs — источник /overlay/tts в OBS
             "output": "device",
+            # голос Microsoft Edge по умолчанию (engine = "edge")
+            "edge_voice": "ru-RU-SvetlanaNeural",
+            # голоса для зрителей: зритель выбирает себе персонажа командой в чате
+            "voice_choice": True, "voice_command": "!голос",
+            "presets": [
+                {"name": "светлана", "engine": "edge", "voice": "ru-RU-SvetlanaNeural", "speed": 0, "pitch": 0},
+                {"name": "дмитрий", "engine": "edge", "voice": "ru-RU-DmitryNeural", "speed": 0, "pitch": 0},
+                {"name": "андрей", "engine": "edge", "voice": "en-US-AndrewMultilingualNeural", "speed": 0, "pitch": 0},
+                {"name": "эмма", "engine": "edge", "voice": "en-US-EmmaMultilingualNeural", "speed": 0, "pitch": 0},
+                {"name": "бурундук", "engine": "edge", "voice": "ru-RU-SvetlanaNeural", "speed": 25, "pitch": 50},
+                {"name": "великан", "engine": "edge", "voice": "en-US-AndrewMultilingualNeural", "speed": -15, "pitch": -50},
+                {"name": "ирина", "engine": "windows", "voice": "Microsoft Irina Desktop", "speed": 0, "pitch": 0},
+                {"name": "павел", "engine": "windows", "voice": "onecore:Microsoft Pavel", "speed": 0, "pitch": 0},
+            ],
             "elevenlabs_key": "", "elevenlabs_voice": "", "elevenlabs_model": "eleven_flash_v2_5"},
     # ИИ-помощник в панели: provider = anthropic (ключ API пользователя) или
     # ollama (локальная модель). Ключ хранится только здесь и в панель не отдаётся

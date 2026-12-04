@@ -267,10 +267,16 @@ class App:
         self.detector.add_chat(msg.text)
         cc = self.cfg["chat"]
         cmd = msg.text.strip().split(" ", 1)[0].lower()
-        if msg.is_mod and cmd.startswith("!"):  # настройки озвучки меняются без перезапуска
-            skip = (self.tts.get_cfg().get("skip_command") or "").lower()
-            if skip and cmd == skip and self.tts.skip():
+        if cmd.startswith("!"):  # настройки озвучки меняются без перезапуска
+            tcfg = self.tts.get_cfg()
+            skip = (tcfg.get("skip_command") or "").lower()
+            if msg.is_mod and skip and cmd == skip and self.tts.skip():
                 print(f"[озвучка] {msg.user} пропустил сообщение")
+            vcmd = (tcfg.get("voice_command") or "").lower()
+            if vcmd and cmd == vcmd:  # зритель выбирает себе голос озвучки
+                reply = self.tts.voice_command(msg.user_id, msg.user, msg.text.strip()[len(cmd):])
+                if reply and self.twitch:
+                    asyncio.create_task(self.features._reply(reply))
         allowed = msg.is_mod or not cc["commands_mods_only"]
         is_clip = cmd in [c.lower() for c in cc["commands_clip"]]
         if allowed and is_clip:

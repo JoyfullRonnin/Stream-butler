@@ -271,7 +271,8 @@ def make_app(ctl: Controller) -> web.Application:
     # --- озвучка сообщений ---------------------------------------------------
     TTS_FIELDS = {"enabled": bool, "engine": str, "voice": str, "rate": int, "volume": int,
                   "template": str, "max_chars": int, "filter_links": bool, "banned_words": list,
-                  "skip_command": str, "elevenlabs_voice": str, "elevenlabs_model": str, "output": str}
+                  "skip_command": str, "elevenlabs_voice": str, "elevenlabs_model": str, "output": str,
+                  "edge_voice": str, "voice_choice": bool, "voice_command": str}
 
     def tts_settings() -> dict:
         from ..config import load_config
@@ -279,13 +280,14 @@ def make_app(ctl: Controller) -> web.Application:
 
     @routes.get("/api/tts")
     async def tts_state(request):
-        from ..tts import ELEVEN_MODELS, windows_voices
+        from ..tts import EDGE_VOICES, ELEVEN_MODELS, windows_voices
         if getattr(ctl, "_win_voices", None) is None:
             ctl._win_voices = await asyncio.to_thread(windows_voices)
         s = tts_settings()
         pub = {k: v for k, v in s.items() if k != "elevenlabs_key"}
         return web.json_response({"settings": {**pub, "has_elevenlabs_key": bool(s.get("elevenlabs_key"))},
                                   "windows_voices": ctl._win_voices, "eleven_models": ELEVEN_MODELS,
+                                  "edge_fallback": EDGE_VOICES,
                                   "speaking": ctl.tts.current is not None, "pending": ctl.tts.pending,
                                   "obs_players": len(ctl.tts.overlay.players), "obs_source": TTS_SOURCE})
 
@@ -304,8 +306,13 @@ def make_app(ctl: Controller) -> web.Application:
                               else kind(v) if kind is not str else str(v).strip())
             except (TypeError, ValueError):
                 return web.json_response({"ok": False, "error": f"неверное значение: {k}"}, status=400)
-        if changes.get("engine", "windows") not in ("windows", "elevenlabs"):
+        from ..tts import ENGINES, clean_presets
+        if changes.get("engine", "windows") not in ENGINES:
             return web.json_response({"ok": False, "error": "неизвестный голос"}, status=400)
+        if "presets" in data:
+            changes["presets"] = clean_presets(data["presets"])
+        if "voice_command" in changes and changes["voice_command"] and not changes["voice_command"].startswith("!"):
+            changes["voice_command"] = "!" + changes["voice_command"]
         if changes.get("output", "device") not in ("device", "obs"):
             return web.json_response({"ok": False, "error": "неизвестный вывод звука"}, status=400)
         if data.get("elevenlabs_key"):
@@ -334,10 +341,29 @@ def make_app(ctl: Controller) -> web.Application:
             return web.json_response({"ok": False, "error": f"ElevenLabs не отвечает ({e})"}, status=502)
         return web.json_response({"ok": True, "voices": voices})
 
+    @routes.get("/api/tts/edge-voices")
+    async def tts_edge_voices(request):
+        """Голоса Microsoft Edge (через интернет); если сервис не ответил —
+        короткий встроенный список русских и многоязычных."""
+        from ..tts import EDGE_VOICES, edge_voices
+        if not getattr(ctl, "_edge_voices", None):
+            try:
+                ctl._edge_voices = await asyncio.to_thread(edge_voices)
+            except Exception as e:
+                return web.json_response({"ok": True, "voices": EDGE_VOICES, "offline": True, "error": str(e)[:200]})
+        return web.json_response({"ok": True, "voices": ctl._edge_voices})
+
     @routes.post("/api/tts/test")
     async def tts_test(request):
-        text = str((await request.json()).get("text", "")).strip() or "Проверка озвучки"
-        said = ctl.tts.say("Stream Butler", text, force=True)
+        """Проверка озвучки: обычным голосом, персонажем из списка (voice)
+        или персонажем из таблицы, ещё не сохранённым (preset)."""
+        from ..tts import clean_presets
+        data = await request.json()
+        text = str(data.get("text", "")).strip() or "Проверка озвучки"
+        preset = None
+        if isinstance(data.get("preset"), dict):  # у строки таблицы может ещё не быть имени
+            preset = clean_presets([{**data["preset"], "name": data["preset"].get("name") or "проверка"}])[0]
+        said = ctl.tts.say("Stream Butler", text, force=True, voice=str(data.get("voice") or ""), preset=preset)
         if not said:
             return web.json_response({"ok": False, "error": "сообщение отфильтровано"}, status=400)
         return web.json_response({"ok": True, "text": said})

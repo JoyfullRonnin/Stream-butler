@@ -271,11 +271,11 @@ class Features:
         for r in self.cfg["rewards"]:
             if r.get("title", "").strip().lower() == title.strip().lower():
                 print(f">>> НАГРАДА «{title}» от {user}: {r.get('action')}")
-                await self.reward_action(r, user, ev.get("user_input", ""))
+                await self.reward_action(r, user, ev.get("user_input", ""), ev.get("user_id", ""))
                 return
         print(f"[награды] «{title}» от {user}: действие не настроено")
 
-    async def reward_action(self, r: dict, user: str = "", text: str = "") -> None:
+    async def reward_action(self, r: dict, user: str = "", text: str = "", user_id: str = "") -> None:
         action, target = r.get("action", ""), r.get("target", "")
         secs = float(r.get("seconds") or 0)
         try:
@@ -304,8 +304,8 @@ class Features:
                 play_sound({"sound": True, "sound_file": target})
             elif action in ("clip", "marker"):
                 await self.app.queue.put(Trigger(action, "reward", f"награда от {user}"))
-            elif action == "tts":  # озвучить текст, который написал зритель
-                if self.app.tts.say(user, text) and self.app.tts.pending > 1:
+            elif action == "tts":  # озвучить текст зрителя; цель — голос награды, если задан
+                if self.app.tts.say(user, text, user_id=user_id, voice=target.strip()) and self.app.tts.pending > 1:
                     print(f"    озвучка в очереди (впереди {self.app.tts.pending - 1})")
             else:
                 print(f"[награды] неизвестное действие «{action}»")

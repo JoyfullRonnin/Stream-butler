@@ -335,10 +335,170 @@ class RewardTest(unittest.TestCase):
     def test_tts_reward_reads_user_input(self):
         from clipper.features import Features
         got = []
-        app = types.SimpleNamespace(tts=types.SimpleNamespace(say=lambda u, t: got.append((u, t)) or t, pending=1))
+        app = types.SimpleNamespace(tts=types.SimpleNamespace(
+            say=lambda u, t, **kw: got.append((u, t, kw)) or t, pending=1))
         f = types.SimpleNamespace(app=app, camfx=None, obs=None)
-        asyncio.run(Features.reward_action(f, {"action": "tts", "title": "Сказать голосом"}, "Боб", "привет"))
-        self.assertEqual(got, [("Боб", "привет")])
+        asyncio.run(Features.reward_action(f, {"action": "tts", "title": "Сказать голосом"}, "Боб", "привет", "42"))
+        asyncio.run(Features.reward_action(f, {"action": "tts", "target": " бурундук "}, "Боб", "пи", "42"))
+        self.assertEqual(got, [("Боб", "привет", {"user_id": "42", "voice": ""}),
+                               ("Боб", "пи", {"user_id": "42", "voice": "бурундук"})])
+
+
+class VoicesTest(unittest.TestCase):
+    def cfg(self, **kw):
+        return {**copy.deepcopy(DEFAULTS["tts"]), **kw}
+
+    def test_presets(self):
+        cfg = self.cfg()
+        self.assertEqual(tts.find_preset(cfg, "  ДМИТРИЙ ")["voice"], "ru-RU-DmitryNeural")
+        self.assertIsNone(tts.find_preset(cfg, ""))
+        edge = tts.preset_cfg({**cfg, "voice": "Microsoft Irina Desktop", "rate": 3}, tts.find_preset(cfg, "бурундук"))
+        self.assertEqual((edge["engine"], edge["edge_voice"], edge["speed"], edge["pitch"], edge["rate"]),
+                         ("edge", "ru-RU-SvetlanaNeural", 25, 50, 0))
+        self.assertEqual(edge["base"], {"voice": "Microsoft Irina Desktop", "rate": 3})  # запасной голос
+        win = tts.preset_cfg(cfg, {"name": "п", "engine": "windows", "voice": "onecore:Microsoft Pavel", "pitch": 999})
+        self.assertEqual((win["engine"], win["voice"], win["pitch"]), ("windows", "onecore:Microsoft Pavel", 50))
+        self.assertIs(tts.preset_cfg(cfg, None), cfg)
+
+    def test_clean_presets(self):
+        out = tts.clean_presets([{"name": " Бас  ", "engine": "x", "speed": "-80", "pitch": "7"},
+                                 {"name": "бас", "engine": "windows"}, {"name": ""}, {"name": "сброс"}, "мусор"])
+        self.assertEqual(out, [{"name": "Бас", "engine": "edge", "voice": "", "speed": -50, "pitch": 7}])
+
+    def test_viewer_choice_saved(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "tts_voices.json"
+            v = tts.ViewerVoices(path)
+            v.set("", "Bob", "эмма")           # без id — по нику
+            v.set("42", "Bob", "дмитрий")      # с id — запись по нику заменяется
+            again = tts.ViewerVoices(path)
+            self.assertEqual(again.get("42", "bob"), "дмитрий")
+            self.assertEqual(again.data, {"twitch:42": "дмитрий"})
+            again.set("42", "Bob", None)
+            self.assertIsNone(tts.ViewerVoices(path).get("42", "Bob"))
+
+    def test_voice_command(self):
+        cfg = self.cfg()
+        sp = tts.Speaker(lambda: cfg)
+        listing = sp.voice_command("42", "Bob", "")
+        self.assertIn("светлана", listing)
+        self.assertIn("Сейчас: обычный", listing)
+        self.assertIsNone(sp.voice_command("42", "Bob", " "))  # список не чаще раза в 15 секунд
+        self.assertEqual(sp.voice_command("42", "Bob", "Дмитрий"), "@Bob теперь твой голос: дмитрий")
+        self.assertEqual(sp.choices.get("42", "Bob"), "дмитрий")
+        self.assertIn("такого голоса нет", sp.voice_command("42", "Bob", "кот"))
+        self.assertIn("сброшен", sp.voice_command("42", "Bob", "сброс"))
+        self.assertIsNone(sp.choices.get("42", "Bob"))
+        cfg["voice_choice"] = False
+        self.assertIsNone(sp.voice_command("42", "Bob", "дмитрий"))
+
+    def test_say_uses_viewer_and_reward_voice(self):
+        cfg = self.cfg()
+        seen = []
+        sp = tts.Speaker(lambda: cfg, player=lambda data, volume, stop: None)
+        sp.synth = lambda text, c: seen.append((c["engine"], c.get("edge_voice"), c.get("pitch"))) or wav()
+        sp.choices.set("42", "Bob", "дмитрий")
+
+        async def go():
+            sp.say("Bob", "раз", user_id="42")
+            sp.say("Bob", "два", user_id="42", voice="бурундук")
+            sp.say("Ann", "три", user_id="7")
+            while sp._worker and not sp._worker.done():
+                await asyncio.sleep(0.01)
+        asyncio.run(go())
+        self.assertEqual(seen, [("edge", "ru-RU-DmitryNeural", 0), ("edge", "ru-RU-SvetlanaNeural", 50),
+                                ("windows", "ru-RU-SvetlanaNeural", None)])
+
+    def test_fallback_to_windows(self):
+        calls = []
+        orig_e, orig_w = tts.synth_edge, tts.synth_windows
+        tts.synth_edge = lambda text, cfg: (_ for _ in ()).throw(tts.TtsError("нет сети"))
+        tts.synth_windows = lambda text, cfg: calls.append(cfg) or b"WIN"
+        try:
+            sp = tts.Speaker(lambda: {})
+            base = {"engine": "windows", "voice": "Microsoft Irina Desktop", "rate": 2}
+            c = tts.preset_cfg(base, {"name": "д", "engine": "edge", "voice": "ru-RU-DmitryNeural", "pitch": 20})
+            self.assertEqual(sp.synth("x", c), b"WIN")
+            self.assertEqual(calls[-1], {"voice": "Microsoft Irina Desktop", "rate": 2})  # без высоты персонажа
+        finally:
+            tts.synth_edge, tts.synth_windows = orig_e, orig_w
+
+    def test_edge_pause_after_failure(self):
+        import sys
+        tries = []
+
+        class Communicate:
+            def __init__(self, text, voice, rate, pitch):
+                tries.append((voice, rate, pitch))
+
+            async def stream(self):
+                raise ConnectionError("closed")
+                yield  # noqa
+
+        sys.modules["edge_tts"] = types.SimpleNamespace(Communicate=Communicate)
+        tts._edge_down.clear()
+        try:
+            cfg = {"edge_voice": "ru-RU-DmitryNeural", "speed": 10, "pitch": -20, "rate": 1}
+            with self.assertRaises(tts.TtsError):
+                tts.synth_edge("x", cfg)
+            self.assertEqual(tries, [("ru-RU-DmitryNeural", "+20%", "-30Hz")])
+            with self.assertRaises(tts.TtsError) as cm:  # второй раз сервис даже не трогаем
+                tts.synth_edge("x", cfg)
+            self.assertIn("недавно", str(cm.exception))
+            self.assertEqual(len(tries), 1)
+        finally:
+            del sys.modules["edge_tts"]
+            tts._edge_down.clear()
+
+    def test_ssml_and_onecore(self):
+        x = tts.ssml("<b> & </b>", 20, -10)
+        self.assertIn("&lt;b&gt; &amp; &lt;/b&gt;", x)
+        self.assertIn('<prosody rate="+20%" pitch="-10%">', x)
+        self.assertNotIn("prosody", tts.ssml("hi"))
+        seen = {}
+
+        def fake_run(args, **kw):
+            seen["script"], seen["env"] = args[-1], kw["env"]
+            seen["text"] = Path(kw["env"]["SB_TTS_IN"]).read_text("utf-8")
+            Path(kw["env"]["SB_TTS_OUT"]).write_bytes(wav())
+            return types.SimpleNamespace(returncode=0, stderr=b"")
+
+        orig = tts.subprocess.run
+        tts.subprocess.run = fake_run
+        try:
+            tts.synth_windows("привет", {"voice": "onecore:Microsoft Pavel", "rate": 2, "pitch": -30})
+            self.assertIs(seen["script"], tts.PS_SPEAK_ONECORE)
+            self.assertEqual(seen["env"]["SB_TTS_VOICE"], "Microsoft Pavel")
+            self.assertIn('rate="+20%" pitch="-30%"', seen["text"])
+            tts.synth_windows("привет", {"voice": "Microsoft Irina Desktop", "rate": 2})
+            self.assertIs(seen["script"], tts.PS_SPEAK)
+            self.assertEqual((seen["env"]["SB_TTS_SSML"], seen["env"]["SB_TTS_RATE"], seen["text"]), ("0", "2", "привет"))
+        finally:
+            tts.subprocess.run = orig
+
+    def test_windows_voices_parse(self):
+        out = "sapi|Microsoft Irina Desktop|ru-RU\r\nonecore|Microsoft Pavel|ru-RU\r\nмусор\r\n".encode("utf-8")
+        orig = tts.subprocess.run
+        tts.subprocess.run = lambda *a, **kw: types.SimpleNamespace(stdout=out)
+        try:
+            v = tts.windows_voices()
+        finally:
+            tts.subprocess.run = orig
+        self.assertEqual([(x["id"], x["api"]) for x in v],
+                         [("Microsoft Irina Desktop", "sapi"), ("onecore:Microsoft Pavel", "onecore")])
+
+    def test_presets_saved_in_config(self):
+        from clipper.config import load_config, save_config
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "config.toml"
+            p.write_text('[tts]\nvolume = 80\n', "utf-8")
+            save_config(p, {"tts": {"presets": tts.clean_presets([{"name": "Бас", "engine": "edge",
+                                                                   "voice": "ru-RU-DmitryNeural", "pitch": -40}])}})
+            save_config(p, {"tts": {"voice_command": "!voice"}})  # ключ после списка не должен в него попасть
+            cfg = load_config(p)["tts"]
+            self.assertEqual(cfg["presets"], [{"name": "Бас", "engine": "edge", "voice": "ru-RU-DmitryNeural",
+                                               "speed": 0, "pitch": -40}])
+            self.assertEqual((cfg["voice_command"], cfg["volume"]), ("!voice", 80))
 
 
 class SecretTest(unittest.TestCase):
