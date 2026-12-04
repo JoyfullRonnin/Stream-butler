@@ -152,6 +152,8 @@ DEFAULTS: dict = {
     "tts": {"enabled": True, "engine": "windows", "voice": "", "rate": 0, "volume": 100,
             "template": "{user} говорит: {text}", "max_chars": 200, "filter_links": True,
             "banned_words": [], "skip_command": "!skip",
+            # куда звук: device — колонки Windows, obs — источник /overlay/tts в OBS
+            "output": "device",
             "elevenlabs_key": "", "elevenlabs_voice": "", "elevenlabs_model": "eleven_flash_v2_5"},
     # ИИ-помощник в панели: provider = anthropic (ключ API пользователя) или
     # ollama (локальная модель). Ключ хранится только здесь и в панель не отдаётся

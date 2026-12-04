@@ -1,0 +1,57 @@
+<!doctype html>
+<!--
+  Звук озвучки сообщений для OBS (браузерный источник, ничего не рисует).
+  Адрес: http://127.0.0.1:8765/overlay/tts. Панель добавляет его в OBS сама
+  (вкладка «Награды» → «Озвучка сообщений» → «Добавить источник в OBS»)
+  с галочкой «Управлять звуком через OBS»: у озвучки своя дорожка в микшере.
+  Программа присылает по WebSocket событие tts_play с адресом звука;
+  страница играет его и отвечает tts_done, чтобы очередь шла дальше.
+-->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Stream Butler TTS</title>
+<style>html,body{margin:0;background:transparent;overflow:hidden}</style>
+</head>
+<body>
+<script>
+let ws = null, cur = null;   // cur = {id, audio}
+
+function send(obj) {
+  try { ws && ws.readyState === 1 && ws.send(JSON.stringify(obj)); } catch (e) {}
+}
+
+function stop() {
+  if (!cur) return;
+  try { cur.audio.pause(); cur.audio.removeAttribute("src"); cur.audio.load(); } catch (e) {}
+  cur = null;
+}
+
+function play(m) {
+  stop();
+  const audio = new Audio(m.url), id = m.id;
+  cur = {id, audio};
+  const done = () => {
+    if (cur && cur.id === id) cur = null;
+    send({type: "tts_done", id});
+  };
+  audio.onended = done;
+  audio.onerror = done;
+  audio.play().catch(done);
+}
+
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => send({type: "tts_player"});
+  ws.onmessage = e => {
+    let m;
+    try { m = JSON.parse(e.data); } catch (_) { return; }
+    if (m.type === "tts_play") play(m);
+    else if (m.type === "tts_stop" && cur && (!m.id || cur.id === m.id)) stop();
+  };
+  ws.onclose = () => { stop(); setTimeout(connect, 2000); };
+}
+connect();
+</script>
+</body>
+</html>

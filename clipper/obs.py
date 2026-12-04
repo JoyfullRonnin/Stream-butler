@@ -149,6 +149,52 @@ class OBS:
         self._raw("SetInputSettings", {"inputName": name, "inputSettings": {
             "is_local_file": False, "url": url}})
 
+    def ensure_audio_source(self, name: str, url: str) -> dict:
+        """Невидимый браузерный источник со звуком через микшер OBS («Управлять
+        звуком через OBS»), добавленный во все сцены: звук источника слышен
+        только из активной сцены. Повторный вызов чинит настройки и добавляет
+        источник в новые сцены. Возвращает {"created", "scenes"}."""
+        settings = {"url": url, "is_local_file": False, "width": 64, "height": 64,
+                    "reroute_audio": True, "shutdown": False, "restart_when_active": False}
+
+        def f(c):
+            send = lambda req, data=None: c.send(req, data, raw=True) or {}
+            scenes = [s["sceneName"] for s in reversed(send("GetSceneList")["scenes"])]
+            if not scenes:
+                raise ValueError("в OBS нет ни одной сцены")
+            kinds = {i["inputName"]: i.get("unversionedInputKind") or i.get("inputKind")
+                     for i in send("GetInputList")["inputs"]}
+            created, added = name not in kinds, []
+            if not created and kinds[name] != "browser_source":
+                raise ValueError(f"в OBS уже есть источник «{name}», и он не «Браузер»")
+            if created:
+                item = send("CreateInput", {"sceneName": scenes[0], "inputName": name,
+                                            "inputKind": "browser_source", "inputSettings": settings,
+                                            "sceneItemEnabled": True})["sceneItemId"]
+                send("SetSceneItemLocked", {"sceneName": scenes[0], "sceneItemId": item,
+                                            "sceneItemLocked": True})
+                added.append(scenes[0])
+            else:
+                send("SetInputSettings", {"inputName": name, "inputSettings": settings})
+            for scene in scenes:
+                try:
+                    send("GetSceneItemId", {"sceneName": scene, "sourceName": name})
+                    continue  # уже есть
+                except Exception:
+                    pass
+                item = send("CreateSceneItem", {"sceneName": scene, "sourceName": name,
+                                                "sceneItemEnabled": True})["sceneItemId"]
+                send("SetSceneItemLocked", {"sceneName": scene, "sceneItemId": item,
+                                            "sceneItemLocked": True})
+                added.append(scene)
+            try:  # стример тоже слышит озвучку (в устройство мониторинга OBS)
+                send("SetInputAudioMonitorType", {"inputName": name,
+                                                  "monitorType": "OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT"})
+            except Exception:
+                pass
+            return {"created": created, "scenes": [s for s in scenes if s in added]}
+        return self._call(f)
+
     def refresh_overlays(self, port: int) -> list[str]:
         """Перезагрузить браузерные источники с оверлеями программы. Если OBS
         открыл их, пока программа была закрыта или перезапускалась, они так и

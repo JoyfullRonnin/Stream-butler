@@ -5,6 +5,7 @@ import io
 import json
 import tempfile
 import threading
+import time
 import types
 import unittest
 import wave
@@ -169,6 +170,130 @@ class SpeakerTest(unittest.TestCase):
         self.assertNotIn(evil, " ".join(seen["args"]))
         self.assertEqual(seen["env"]["SB_TTS_VOICE"], "Microsoft Irina Desktop")
         self.assertTrue(data.startswith(b"RIFF"))
+
+
+class OverlayOutputTest(unittest.TestCase):
+    def test_plays_until_done(self):
+        sent = []
+        p = tts.OverlayPlayer(lambda t, **kw: sent.append((t, kw)))
+        p.add("obs")
+        stop = threading.Event()
+        th = threading.Thread(target=p.play, args=(wav(1.0), 50, stop))
+        th.start()
+        while not any(t == "tts_play" for t, _ in sent):
+            pass
+        sid = sent[-1][1]["id"]
+        self.assertEqual(sent[-1][1]["url"], f"/api/tts/audio/{sid}")
+        data = p.audio[sid]
+        with wave.open(io.BytesIO(data)) as w:
+            self.assertEqual(w.getnframes(), 22050)
+        p.done(sid)
+        th.join(2)
+        self.assertFalse(th.is_alive())
+        self.assertEqual(p.audio, {})  # звук после проигрывания не хранится
+        self.assertEqual(sent[0], ("tts_player", {"players": 1}))
+
+    def test_skip_sends_stop_and_timeout(self):
+        sent = []
+        p = tts.OverlayPlayer(lambda t, **kw: sent.append(t))
+        stop = threading.Event(); stop.set()
+        p.play(wav(5), 100, stop)
+        self.assertEqual(sent, ["tts_play", "tts_stop"])
+        p.SLACK = 0.1  # источник молчит: ждём длительность звука с запасом
+        t0 = time.monotonic()
+        p.play(wav(0.1), 100, threading.Event())
+        self.assertLess(time.monotonic() - t0, 1)
+
+    def test_output_choice(self):
+        cfg = {**DEFAULTS["tts"]}
+        sp = tts.Speaker(lambda: cfg, player="device")
+        self.assertEqual(sp.output(cfg), "device")
+        cfg["output"] = "obs"
+        self.assertEqual(sp.output(cfg), "device")  # источник не подключён — колонки
+        sp.overlay.add("x")
+        self.assertEqual(sp.output(cfg), sp.overlay.play)
+        sp.overlay.remove("x")
+        self.assertFalse(sp.overlay.connected)
+
+
+class OverlayServerTest(unittest.TestCase):
+    def test_ws_player_and_audio(self):
+        from aiohttp.test_utils import TestClient, TestServer
+        from clipper.ui.server import make_app
+        sp = tts.Speaker(lambda: DEFAULTS["tts"])
+        ctl = types.SimpleNamespace(bus=Bus(), tts=sp)
+
+        async def go():
+            ctl.bus.attach(asyncio.get_running_loop())
+            async with TestClient(TestServer(make_app(ctl))) as client:
+                r = await client.get("/overlay/tts")
+                self.assertEqual(r.status, 200)
+                origin = f"http://{client.host}:{client.port}"
+                bad = await client.ws_connect("/ws", headers={"Origin": "https://evil.example"})
+                await bad.send_json({"type": "tts_player"})
+                ws = await client.ws_connect("/ws", headers={"Origin": origin})
+                await ws.send_json({"type": "tts_player"})
+                for _ in range(100):
+                    if sp.overlay.connected:
+                        break
+                    await asyncio.sleep(0.01)
+                self.assertEqual(len(sp.overlay.players), 1)  # чужой сайт плеером не стал
+                sp.overlay.audio["abc"] = b"RIFFdata"
+                r = await client.get("/api/tts/audio/abc")
+                self.assertEqual((r.status, await r.read()), (200, b"RIFFdata"))
+                self.assertEqual((await client.get("/api/tts/audio/zzz")).status, 404)
+                ev = sp.overlay._done["abc"] = threading.Event()
+                await bad.send_json({"type": "tts_done", "id": "abc"})
+                await ws.send_json({"type": "tts_done", "id": "abc"})
+                for _ in range(100):
+                    if ev.is_set():
+                        break
+                    await asyncio.sleep(0.01)
+                self.assertTrue(ev.is_set())
+                await ws.close(); await bad.close()
+                for _ in range(100):
+                    if not sp.overlay.connected:
+                        break
+                    await asyncio.sleep(0.01)
+                self.assertFalse(sp.overlay.connected)
+        asyncio.run(go())
+
+
+class ObsSourceTest(unittest.TestCase):
+    def test_added_to_every_scene(self):
+        from clipper.obs import OBS
+        calls = []
+        have = {("Игра", "Stream Butler TTS")}
+
+        class Client:
+            def send(self, req, data=None, raw=False):
+                calls.append((req, data))
+                if req == "GetSceneList":
+                    return {"scenes": [{"sceneName": "Перерыв"}, {"sceneName": "Игра"}]}
+                if req == "GetInputList":
+                    return {"inputs": [{"inputName": "Stream Butler TTS", "unversionedInputKind": "browser_source"}]}
+                if req == "GetSceneItemId":
+                    if (data["sceneName"], data["sourceName"]) not in have:
+                        raise RuntimeError("нет")
+                    return {"sceneItemId": 1}
+                if req == "CreateSceneItem":
+                    return {"sceneItemId": 7}
+                return {}
+
+        obs = OBS("h", 1, "")
+        obs._cl = Client()
+        res = obs.ensure_audio_source("Stream Butler TTS", "http://127.0.0.1:8765/overlay/tts")
+        self.assertEqual(res, {"created": False, "scenes": ["Перерыв"]})
+        settings = next(d for r, d in calls if r == "SetInputSettings")["inputSettings"]
+        self.assertTrue(settings["reroute_audio"])
+        self.assertIn(("CreateSceneItem", {"sceneName": "Перерыв", "sourceName": "Stream Butler TTS",
+                                          "sceneItemEnabled": True}), calls)
+
+        obs._cl = types.SimpleNamespace(send=lambda req, data=None, raw=False: (
+            {"scenes": [{"sceneName": "A"}]} if req == "GetSceneList" else
+            {"inputs": [{"inputName": "Stream Butler TTS", "inputKind": "image_source"}]} if req == "GetInputList" else {}))
+        with self.assertRaises(ValueError):
+            obs.ensure_audio_source("Stream Butler TTS", "u")
 
 
 class ElevenTest(unittest.TestCase):

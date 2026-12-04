@@ -21,7 +21,8 @@ if TYPE_CHECKING:
     from ..controller import Controller
 
 HERE = Path(__file__).parent
-BUILTIN_OVERLAYS = ("replay", "cover", "deaths", "chat")
+BUILTIN_OVERLAYS = ("replay", "cover", "deaths", "chat", "tts")
+TTS_SOURCE = "Stream Butler TTS"  # имя источника озвучки в OBS
 # (раздел, секрет, признак «задан») — секреты в панель не отдаются
 SECRET_FIELDS = (("obs", "password", "has_password"), ("assistant", "api_key", "has_api_key"),
                  ("tts", "elevenlabs_key", "has_elevenlabs_key"))
@@ -107,13 +108,28 @@ def make_app(ctl: Controller) -> web.Application:
                 await ws.send_json(msg)
 
         pump_task = asyncio.create_task(pump())
+        player = ctl.tts.overlay
         try:
-            async for msg in ws:  # панель сама ничего не шлёт, только держим соединение
+            # панель ничего не шлёт; пишет сюда только источник озвучки в OBS
+            async for msg in ws:
                 if msg.type == WSMsgType.ERROR:
                     break
+                if msg.type != WSMsgType.TEXT:
+                    continue
+                try:
+                    data = json.loads(msg.data)
+                except ValueError:
+                    continue
+                kind = data.get("type") if isinstance(data, dict) else None
+                # плеером может стать только страница самой программы
+                if kind == "tts_player" and same_origin(request):
+                    player.add(ws)
+                elif kind == "tts_done" and ws in player.players:
+                    player.done(data.get("id"))
         finally:
             pump_task.cancel()
             ctl.bus.unsubscribe(q)
+            player.remove(ws)
         return ws
 
     @routes.get("/api/config")
@@ -255,7 +271,7 @@ def make_app(ctl: Controller) -> web.Application:
     # --- озвучка сообщений ---------------------------------------------------
     TTS_FIELDS = {"enabled": bool, "engine": str, "voice": str, "rate": int, "volume": int,
                   "template": str, "max_chars": int, "filter_links": bool, "banned_words": list,
-                  "skip_command": str, "elevenlabs_voice": str, "elevenlabs_model": str}
+                  "skip_command": str, "elevenlabs_voice": str, "elevenlabs_model": str, "output": str}
 
     def tts_settings() -> dict:
         from ..config import load_config
@@ -270,7 +286,8 @@ def make_app(ctl: Controller) -> web.Application:
         pub = {k: v for k, v in s.items() if k != "elevenlabs_key"}
         return web.json_response({"settings": {**pub, "has_elevenlabs_key": bool(s.get("elevenlabs_key"))},
                                   "windows_voices": ctl._win_voices, "eleven_models": ELEVEN_MODELS,
-                                  "speaking": ctl.tts.current is not None, "pending": ctl.tts.pending})
+                                  "speaking": ctl.tts.current is not None, "pending": ctl.tts.pending,
+                                  "obs_players": len(ctl.tts.overlay.players), "obs_source": TTS_SOURCE})
 
     @routes.post("/api/tts/settings")
     async def tts_settings_set(request):
@@ -289,6 +306,8 @@ def make_app(ctl: Controller) -> web.Application:
                 return web.json_response({"ok": False, "error": f"неверное значение: {k}"}, status=400)
         if changes.get("engine", "windows") not in ("windows", "elevenlabs"):
             return web.json_response({"ok": False, "error": "неизвестный голос"}, status=400)
+        if changes.get("output", "device") not in ("device", "obs"):
+            return web.json_response({"ok": False, "error": "неизвестный вывод звука"}, status=400)
         if data.get("elevenlabs_key"):
             changes["elevenlabs_key"] = str(data["elevenlabs_key"]).strip()
         if data.get("clear_key"):
@@ -322,6 +341,29 @@ def make_app(ctl: Controller) -> web.Application:
         if not said:
             return web.json_response({"ok": False, "error": "сообщение отфильтровано"}, status=400)
         return web.json_response({"ok": True, "text": said})
+
+    @routes.get("/api/tts/audio/{sid}")
+    async def tts_audio(request):
+        """WAV для источника озвучки в OBS; живёт, пока сообщение читается."""
+        data = ctl.tts.overlay.audio.get(request.match_info["sid"])
+        if data is None:
+            raise web.HTTPNotFound()
+        return web.Response(body=data, content_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+    @routes.post("/api/tts/obs-source")
+    async def tts_obs_source(request):
+        """Добавить в OBS источник озвучки (во все сцены) и включить вывод в OBS."""
+        from ..config import save_config
+        app_, port = ctl.app, ctl.bus.overlay_port
+        if app_ is None or not port:
+            return web.json_response({"ok": False, "error": "программа ещё запускается"}, status=409)
+        try:
+            res = await asyncio.to_thread(app_.obs.ensure_audio_source, TTS_SOURCE,
+                                          f"http://127.0.0.1:{port}/overlay/tts")
+        except Exception as e:
+            return web.json_response({"ok": False, "error": obs_error_text(e)}, status=400)
+        save_config(ctl.config_path, {"tts": {"output": "obs"}})
+        return web.json_response({"ok": True, "name": TTS_SOURCE, **res})
 
     @routes.post("/api/tts/skip")
     async def tts_skip(request):

@@ -32,7 +32,8 @@ class Controller:
         # сообщении, поэтому меняются из панели без перезапуска
         from .tts import Speaker
         self.tts = Speaker(lambda: load_config(self.config_path)["tts"],
-                           publish=lambda **kw: self.bus.publish("tts", **kw))
+                           publish=lambda **kw: self.bus.publish("tts", **kw),
+                           emit=self.bus.publish)
 
     # --- управление из панели ----------------------------------------------
     def restart(self) -> None:

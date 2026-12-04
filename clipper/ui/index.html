@@ -570,7 +570,17 @@ const I18N = {en: {
 "Чат не подключён.":"Chat is not connected.",
 "в очереди: {n}":"queued: {n}",
 "Озвучка сообщений":"Text-to-speech",
-"Зритель покупает награду с действием «Озвучить сообщение», пишет текст, и программа читает его вслух. Звук идёт в устройство вывода Windows, как и звук наград.":"A viewer redeems a reward with the “Read message aloud” action, types a text, and the app reads it out. Sound goes to the Windows output device, like the reward sound.",
+"Зритель покупает награду с действием «Озвучить сообщение», пишет текст, и программа читает его вслух.":"A viewer redeems a reward with the “Read message aloud” action, types a text, and the app reads it out.",
+"Куда выводить звук":"Sound output",
+"В колонки (устройство Windows)":"Speakers (Windows device)",
+"В OBS отдельным источником":"OBS, as a separate source",
+"Звук идёт в устройство вывода Windows, как и звук наград. Зрители услышат озвучку, если OBS захватывает «Звук рабочего стола».":"Sound goes to the Windows output device, like the reward sound. Viewers hear it if OBS captures Desktop Audio.",
+"Программа добавит в OBS невидимый источник «{name}» во все сцены. У озвучки будет своя дорожка в микшере OBS: там её громкость и фильтры. Вы слышите её через мониторинг OBS. Добавили новые сцены — нажмите кнопку ещё раз.":"The app adds an invisible source “{name}” to every OBS scene. Text-to-speech gets its own track in the OBS mixer, with its own volume and filters. You hear it through OBS monitoring. Added new scenes? Press the button again.",
+"Добавить источник в OBS":"Add the source to OBS",
+"Источник в OBS подключён":"The OBS source is connected",
+"Источник в OBS не подключён: пока озвучка играет в колонки.":"The OBS source is not connected: text-to-speech plays through the speakers for now.",
+"Источник «{name}» добавлен в сцены: {s}":"Source “{name}” added to scenes: {s}",
+"Источник «{name}» уже есть во всех сценах":"Source “{name}” is already in every scene",
 "В таблице наград ещё нет озвучки.":"There is no text-to-speech reward in the table yet.",
 "+ Добавить награду «Сказать голосом»":"+ Add the “Say it out loud” reward",
 "Озвучка включена":"Text-to-speech on",
@@ -1701,13 +1711,13 @@ S.ttsInfo = null; S.elVoices = null;
 function ttsCard(){
   const i = S.ttsInfo;
   if (!i) return `<div class="card" id="ttscard"><h3>${t("Озвучка сообщений")}</h3><div class="empty">${t("Загрузка…")}</div></div>`;
-  const s = i.settings, el = s.engine === "elevenlabs";
+  const s = i.settings, el = s.engine === "elevenlabs", obs = s.output === "obs";
   const wv = i.windows_voices || [];
   const ev = S.elVoices || (s.elevenlabs_voice ? [{id: s.elevenlabs_voice, name: s.elevenlabs_voice}] : []);
   const hasReward = (S.cfg.rewards || []).some(r => r.action === "tts");
   const range = (id, v, min, max, step = 1) => `<div class="range"><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${esc(v)}"><output>${esc(v)}</output></div>`;
   return `<div class="card" id="ttscard"><h3>${t("Озвучка сообщений")}</h3>
-    <div class="hint">${t("Зритель покупает награду с действием «Озвучить сообщение», пишет текст, и программа читает его вслух. Звук идёт в устройство вывода Windows, как и звук наград.")}</div>
+    <div class="hint">${t("Зритель покупает награду с действием «Озвучить сообщение», пишет текст, и программа читает его вслух.")}</div>
     ${hasReward ? "" : `<div class="warn">${t("В таблице наград ещё нет озвучки.")} <button class="btn small" id="tts_addrw">${t("+ Добавить награду «Сказать голосом»")}</button></div>`}
     <div class="field"><label for="tts_on">${t("Озвучка включена")}</label><div><label class="switch"><input type="checkbox" id="tts_on" ${s.enabled ? "checked" : ""}><span></span></label></div></div>
     <div class="field"><label for="tts_engine">${t("Голос")}</label><div><select id="tts_engine">
@@ -1729,6 +1739,13 @@ function ttsCard(){
       <div class="field"><label for="tts_model">${t("Модель")}</label><div><select id="tts_model">${(i.eleven_models || []).map(([id, n]) =>
         `<option value="${esc(id)}" ${id === s.elevenlabs_model ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div></div></div>
     <div class="field"><label for="tts_vol">${t("Громкость, %")}</label><div>${range("tts_vol", s.volume ?? 100, 0, 150, 5)}</div></div>
+    <div class="field"><label for="tts_out">${t("Куда выводить звук")}</label><div><select id="tts_out">
+      <option value="device" ${obs ? "" : "selected"}>${t("В колонки (устройство Windows)")}</option>
+      <option value="obs" ${obs ? "selected" : ""}>${t("В OBS отдельным источником")}</option></select></div>
+      <div class="help" id="tts_dev_help" ${obs ? "hidden" : ""}>${t("Звук идёт в устройство вывода Windows, как и звук наград. Зрители услышат озвучку, если OBS захватывает «Звук рабочего стола».")}</div>
+      <div id="tts_obs" style="grid-column:1/-1" ${obs ? "" : "hidden"}><div class="help">${t("Программа добавит в OBS невидимый источник «{name}» во все сцены. У озвучки будет своя дорожка в микшере OBS: там её громкость и фильтры. Вы слышите её через мониторинг OBS. Добавили новые сцены — нажмите кнопку ещё раз.", {name: esc(i.obs_source || "")})}</div>
+        <div class="row" style="margin-top:.4rem"><button class="btn small" id="tts_obsadd">${t("Добавить источник в OBS")}</button>
+          <span class="hint grow" id="tts_obsstate">${ttsObsState()}</span></div></div></div>
     <div class="field"><label for="tts_tpl">${t("Что читать")}</label><div><input type="text" id="tts_tpl" value="${esc(s.template)}"></div>
       <div class="help">${t("{user} — имя зрителя, {text} — его сообщение.")}</div></div>
     <div class="field"><label for="tts_max">${t("Не длиннее, символов")}</label><div><input type="number" id="tts_max" min="20" max="500" value="${esc(s.max_chars)}"></div></div>
@@ -1743,10 +1760,14 @@ function ttsCard(){
     <div class="row" style="margin-top:.6rem"><input type="text" id="tts_text" class="inp grow" placeholder="${esc(t("Текст для проверки"))}">
       <button class="btn small" id="tts_test">${t("▶ Проверить")}</button><button class="btn small" id="tts_skip">${t("Пропустить")}</button></div></div>`;
 }
+function ttsObsState(){
+  return (S.ttsInfo || {}).obs_players ? t("Источник в OBS подключён") : t("Источник в OBS не подключён: пока озвучка играет в колонки.");
+}
 function bindTts(){
   if (!$("#tts_save")) return;
-  const eng = $("#tts_engine");
+  const eng = $("#tts_engine"), out = $("#tts_out");
   eng.onchange = () => { $("#tts_win").hidden = eng.value !== "windows"; $("#tts_el").hidden = eng.value !== "elevenlabs"; };
+  out.onchange = () => { $("#tts_obs").hidden = out.value !== "obs"; $("#tts_dev_help").hidden = out.value === "obs"; };
   $("#ttscard").querySelectorAll(".range input").forEach(r => r.oninput = () => r.nextElementSibling.textContent = r.value);
   const add = $("#tts_addrw");
   if (add) add.onclick = () => {
@@ -1761,18 +1782,25 @@ function bindTts(){
       $("#tts_state").textContent = t("Голосов: {n}", {n: S.elVoices.length});
     } catch(e){ $("#tts_state").textContent = t("Не получилось: ") + e.message; }
   };
-  const save = async (extra = {}) => {
+  const save = async (extra = {}, msg = t("Настройки озвучки сохранены")) => {
     const body = {enabled: $("#tts_on").checked, engine: eng.value, voice: $("#tts_voice").value, rate: +$("#tts_rate").value,
-      volume: +$("#tts_vol").value, template: $("#tts_tpl").value, max_chars: +$("#tts_max").value,
+      volume: +$("#tts_vol").value, output: out.value, template: $("#tts_tpl").value, max_chars: +$("#tts_max").value,
       filter_links: $("#tts_links").checked, banned_words: $("#tts_ban").value.split(","), skip_command: $("#tts_skipcmd").value,
       elevenlabs_voice: $("#tts_evoice").value, elevenlabs_model: $("#tts_model").value, elevenlabs_key: $("#tts_key").value.trim(), ...extra};
     try { await api("/api/tts/settings", body); S.ttsInfo = await api("/api/tts");
       // озвучка сохранена отдельно: в панели это не несохранённая правка
       if (S.orig?.tts) { const pub = {...S.ttsInfo.settings, elevenlabs_key: ""}; S.orig.tts = clone(pub); S.cfg.tts = clone(pub); dirty(); }
-      rewardsTab(); toast(t("Настройки озвучки сохранены"));
+      rewardsTab(); toast(msg);
     } catch(e){ $("#tts_state").textContent = t("Не получилось: ") + e.message; }
   };
   $("#tts_save").onclick = () => save();
+  $("#tts_obsadd").onclick = async () => {
+    $("#tts_obsstate").textContent = t("Загрузка…");
+    try { const r = await api("/api/tts/obs-source", {});
+      await save({output: "obs"}, r.scenes.length ? t("Источник «{name}» добавлен в сцены: {s}", {name: r.name, s: r.scenes.join(", ")})
+                                                  : t("Источник «{name}» уже есть во всех сценах", {name: r.name}));
+    } catch(e){ $("#tts_obsstate").textContent = t("Не получилось: ") + e.message; }
+  };
   const forget = $("#tts_forget");
   if (forget) forget.onclick = () => { if (confirm(t("Удалить ключ ElevenLabs из настроек?"))) save({elevenlabs_key: "", clear_key: true}); };
   $("#tts_test").onclick = async () => {
@@ -2046,6 +2074,9 @@ function connect(){
       S.chat = S.chat.filter(x => !chatRemoved(x, m)); renderChat();
     } else if (m.type === "tts") {
       S.tts = m.speaking ? m : {speaking: false, pending: m.pending}; renderTtsNow();
+    } else if (m.type === "tts_player") {
+      if (S.ttsInfo) S.ttsInfo.obs_players = m.players;
+      const st = $("#tts_obsstate"); if (st) st.textContent = ttsObsState();
     } else if (m.type === "assistant") {
       onAiEvent(m);
     } else if (m.type === "raid") {
