@@ -81,7 +81,7 @@ def clean_alerts(items) -> list[dict]:
         triggers = a.get("triggers") or []
         if isinstance(triggers, str):
             triggers = triggers.split(",")
-        triggers = [" ".join(str(x).split()) for x in triggers if str(x).strip()][:20]
+        triggers = [" ".join(str(x).split()) for x in triggers if str(x).strip()][:50]
         media = safe_filename(a.get("media")) if a.get("media") else ""
         sound = safe_filename(a.get("sound")) if a.get("sound") else ""
         out.append({
