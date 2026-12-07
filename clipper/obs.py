@@ -150,49 +150,107 @@ class OBS:
             "is_local_file": False, "url": url}})
 
     def ensure_audio_source(self, name: str, url: str) -> dict:
-        """Невидимый браузерный источник со звуком через микшер OBS («Управлять
-        звуком через OBS»), добавленный во все сцены: звук источника слышен
-        только из активной сцены. Повторный вызов чинит настройки и добавляет
-        источник в новые сцены. Возвращает {"created", "scenes"}."""
-        settings = {"url": url, "is_local_file": False, "width": 64, "height": 64,
-                    "reroute_audio": True, "shutdown": False, "restart_when_active": False}
+        """Невидимый источник со звуком во всех сценах (старый вызов)."""
+        return self.ensure_browser_source(name, url)
+
+    def scene_tree(self) -> dict:
+        """Сцены OBS и что в них лежит: {"scenes": [...] (порядок как в OBS),
+        "items": {сцена: [источники]}, "nested": {сцена: [вложенные сцены и группы]}}."""
+        return self._call(lambda c: _scene_tree(lambda req, data=None: c.send(req, data, raw=True) or {}))
+
+    def ensure_browser_source(self, name: str, url: str, full: bool = False, place: str = "scenes",
+                              own_scene: str = "Stream Butler", everywhere: bool = True) -> dict:
+        """Браузерный источник программы со звуком через микшер OBS
+        («Управлять звуком через OBS»). full — размером с холст (алерты),
+        иначе невидимый 64×64 (озвучка).
+
+        place="scenes": источник ставится в каждую верхнюю сцену (не вложенную
+        в другие), где его ещё не видно — ни напрямую, ни через вложенную
+        сцену (например «Уведомления», стоящую во всех сценах). Ничего не
+        убирается: раскладку стримера не трогаем.
+        place="scene": источник живёт в сцене own_scene (новой или уже
+        существующей); из других сцен его прямые копии убираются, иначе звук
+        двоится. Если everywhere — own_scene вкладывается во все верхние
+        сцены, где её ещё нет; иначе стример сам решает, куда её поставить.
+        Возвращает {"created", "scenes", "own_scene", "nested", "removed"}."""
+        own_scene = " ".join(str(own_scene or "").split()) or "Stream Butler"
 
         def f(c):
             send = lambda req, data=None: c.send(req, data, raw=True) or {}
-            scenes = [s["sceneName"] for s in reversed(send("GetSceneList")["scenes"])]
-            if not scenes:
-                raise ValueError("в OBS нет ни одной сцены")
+
+            def put(scene, source):
+                item = send("CreateSceneItem", {"sceneName": scene, "sourceName": source,
+                                                "sceneItemEnabled": True})["sceneItemId"]
+                send("SetSceneItemLocked", {"sceneName": scene, "sceneItemId": item, "sceneItemLocked": True})
+
+            tree = _scene_tree(send)
+            scenes = tree["scenes"]
             kinds = {i["inputName"]: i.get("unversionedInputKind") or i.get("inputKind")
                      for i in send("GetInputList")["inputs"]}
-            created, added = name not in kinds, []
+            created, added, nested, removed = name not in kinds, [], [], []
             if not created and kinds[name] != "browser_source":
                 raise ValueError(f"в OBS уже есть источник «{name}», и он не «Браузер»")
-            if created:
-                item = send("CreateInput", {"sceneName": scenes[0], "inputName": name,
-                                            "inputKind": "browser_source", "inputSettings": settings,
-                                            "sceneItemEnabled": True})["sceneItemId"]
-                send("SetSceneItemLocked", {"sceneName": scenes[0], "sceneItemId": item,
-                                            "sceneItemLocked": True})
-                added.append(scenes[0])
-            else:
-                send("SetInputSettings", {"inputName": name, "inputSettings": settings})
-            for scene in scenes:
-                try:
-                    send("GetSceneItemId", {"sceneName": scene, "sourceName": name})
-                    continue  # уже есть
-                except Exception:
-                    pass
-                item = send("CreateSceneItem", {"sceneName": scene, "sourceName": name,
+            w, h = 64, 64
+            if full:
+                v = send("GetVideoSettings")
+                w, h = int(v.get("baseWidth") or 1920), int(v.get("baseHeight") or 1080)
+            settings = {"url": url, "is_local_file": False, "width": w, "height": h,
+                        "reroute_audio": True, "shutdown": False, "restart_when_active": False}
+            if place == "scene":
+                if own_scene not in scenes:
+                    if own_scene in kinds:
+                        raise ValueError(f"в OBS уже есть источник «{own_scene}», и это не сцена")
+                    send("CreateScene", {"sceneName": own_scene})
+                    scenes.append(own_scene)
+                    tree["items"][own_scene], tree["nested"][own_scene] = [], []
+            elif not scenes:
+                raise ValueError("в OBS нет ни одной сцены")
+
+            def make(scene):
+                nonlocal created
+                if created:
+                    item = send("CreateInput", {"sceneName": scene, "inputName": name,
+                                                "inputKind": "browser_source", "inputSettings": settings,
                                                 "sceneItemEnabled": True})["sceneItemId"]
-                send("SetSceneItemLocked", {"sceneName": scene, "sceneItemId": item,
-                                            "sceneItemLocked": True})
+                    send("SetSceneItemLocked", {"sceneName": scene, "sceneItemId": item, "sceneItemLocked": True})
+                    created = False  # дальше — копии уже созданного источника
+                else:
+                    put(scene, name)
+                tree["items"].setdefault(scene, []).append(name)
                 added.append(scene)
-            try:  # стример тоже слышит озвучку (в устройство мониторинга OBS)
+
+            if not created:
+                send("SetInputSettings", {"inputName": name, "inputSettings": settings})
+            top = _top_scenes(tree)
+            if place == "scene":
+                if name not in tree["items"].get(own_scene, []):
+                    make(own_scene)
+                for scene in scenes:
+                    if scene != own_scene and name in tree["items"].get(scene, []):
+                        item = send("GetSceneItemId", {"sceneName": scene, "sourceName": name})["sceneItemId"]
+                        send("RemoveSceneItem", {"sceneName": scene, "sceneItemId": item})
+                        tree["items"][scene].remove(name)
+                        removed.append(scene)
+                if everywhere:
+                    for scene in top:
+                        if scene != own_scene and not _reaches(tree, scene, own_scene) \
+                                and not _reaches(tree, own_scene, scene):
+                            put(scene, own_scene)
+                            tree["items"][scene].append(own_scene)
+                            tree["nested"][scene].append(own_scene)
+                            nested.append(scene)
+            else:
+                for scene in top:
+                    if not _reaches(tree, scene, name):
+                        make(scene)
+            try:  # стример тоже слышит звук (в устройство мониторинга OBS)
                 send("SetInputAudioMonitorType", {"inputName": name,
                                                   "monitorType": "OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT"})
             except Exception:
                 pass
-            return {"created": created, "scenes": [s for s in scenes if s in added]}
+            return {"created": name not in kinds, "scenes": added,
+                    "own_scene": own_scene if place == "scene" else "", "nested": nested,
+                    "removed": removed}
         return self._call(f)
 
     def refresh_overlays(self, port: int) -> list[str]:
@@ -344,3 +402,47 @@ def error_text(e: Exception) -> str:
     if isinstance(e, TimeoutError) or "timed out" in msg.lower():
         return "OBS не ответил вовремя: проверьте адрес и порт."
     return msg[:300] or type(e).__name__
+
+
+# --- раскладка сцен ---------------------------------------------------------
+def _scene_tree(send) -> dict:
+    scenes = [s["sceneName"] for s in reversed(send("GetSceneList")["scenes"])]
+    items, nested, seen = {}, {}, set()
+
+    def walk(name, group=False):
+        if name in seen:
+            return
+        seen.add(name)
+        req = "GetGroupSceneItemList" if group else "GetSceneItemList"
+        try:
+            lst = send(req, {"sceneName": name}).get("sceneItems") or []
+        except Exception:
+            lst = []
+        items[name] = [i.get("sourceName", "") for i in lst]
+        nested[name] = []
+        for i in lst:
+            if i.get("isGroup") or i.get("sourceType") == "OBS_SOURCE_TYPE_SCENE":
+                nested[name].append(i["sourceName"])
+                walk(i["sourceName"], bool(i.get("isGroup")))
+
+    for s in scenes:
+        walk(s)
+    return {"scenes": scenes, "items": items, "nested": nested}
+
+
+def _reaches(tree: dict, scene: str, source: str, _seen=None) -> bool:
+    """Виден ли source в scene: напрямую или через вложенные сцены и группы."""
+    seen = _seen or set()
+    if scene in seen:
+        return False
+    seen.add(scene)
+    if source in tree["items"].get(scene, []):
+        return True
+    return any(_reaches(tree, n, source, seen) for n in tree["nested"].get(scene, []))
+
+
+def _top_scenes(tree: dict) -> list[str]:
+    """Сцены, которые не вложены ни в одну другую (их и показывают в эфире)."""
+    inner = {n for lst in tree["nested"].values() for n in lst}
+    return [s for s in tree["scenes"] if s not in inner]
+

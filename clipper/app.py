@@ -97,7 +97,8 @@ class CsvLog:
 
 
 class App:
-    def __init__(self, cfg: dict, bus: Bus | None = None, interactive_twitch: bool = True, tts=None):
+    def __init__(self, cfg: dict, bus: Bus | None = None, interactive_twitch: bool = True, tts=None,
+                 alerts=None):
         self.cfg = cfg
         # без панели шина просто никуда не шлёт (нет цикла)
         self.bus = bus or Bus()
@@ -107,6 +108,12 @@ class App:
             from .tts import Speaker
             tts = Speaker(lambda: self.cfg["tts"])
         self.tts = tts
+        if alerts is None:
+            from .alerts import Alerts
+            from .paths import data_home
+            alerts = Alerts(lambda: self.cfg.get("alerts", []), emit=self.bus.publish,
+                            media_dir=data_home() / "alerts")
+        self.alerts = alerts
         # в консольном режиме вход в Twitch спрашивается прямо при запуске,
         # с панелью он запускается кнопкой и не блокирует старт
         self.interactive_twitch = interactive_twitch
@@ -277,6 +284,10 @@ class App:
                 reply = self.tts.voice_command(msg.user_id, msg.user, msg.text.strip()[len(cmd):])
                 if reply and self.twitch:
                     asyncio.create_task(self.features._reply(reply))
+        try:  # алерты зрителей: команда или слово в чате
+            self.alerts.on_chat(msg.user, msg.user_id, msg.role, msg.text)
+        except Exception as e:
+            print(f"[алерты] ошибка: {e}")
         allowed = msg.is_mod or not cc["commands_mods_only"]
         is_clip = cmd in [c.lower() for c in cc["commands_clip"]]
         if allowed and is_clip:

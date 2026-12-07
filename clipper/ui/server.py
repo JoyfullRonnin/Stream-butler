@@ -21,8 +21,10 @@ if TYPE_CHECKING:
     from ..controller import Controller
 
 HERE = Path(__file__).parent
-BUILTIN_OVERLAYS = ("replay", "cover", "deaths", "chat", "tts")
+BUILTIN_OVERLAYS = ("replay", "cover", "deaths", "chat", "tts", "alerts")
 TTS_SOURCE = "Stream Butler TTS"  # имя источника озвучки в OBS
+ALERTS_SOURCE = "Stream Butler Alerts"  # отдельный источник алертов (на весь экран)
+PLACE_FIELDS = ("sources_place", "own_scene", "own_scene_everywhere")
 # (раздел, секрет, признак «задан») — секреты в панель не отдаются
 SECRET_FIELDS = (("obs", "password", "has_password"), ("assistant", "api_key", "has_api_key"),
                  ("tts", "elevenlabs_key", "has_elevenlabs_key"))
@@ -109,6 +111,7 @@ def make_app(ctl: Controller) -> web.Application:
 
         pump_task = asyncio.create_task(pump())
         player = ctl.tts.overlay
+        alerts = getattr(ctl, "alerts", None)
         try:
             # панель ничего не шлёт; пишет сюда только источник озвучки в OBS
             async for msg in ws:
@@ -124,12 +127,16 @@ def make_app(ctl: Controller) -> web.Application:
                 # плеером может стать только страница самой программы
                 if kind == "tts_player" and same_origin(request):
                     player.add(ws)
+                elif kind == "alerts_player" and alerts is not None and same_origin(request):
+                    alerts.add(ws)
                 elif kind == "tts_done" and ws in player.players:
                     player.done(data.get("id"))
         finally:
             pump_task.cancel()
             ctl.bus.unsubscribe(q)
             player.remove(ws)
+            if alerts is not None:
+                alerts.remove(ws)
         return ws
 
     @routes.get("/api/config")
@@ -378,18 +385,155 @@ def make_app(ctl: Controller) -> web.Application:
 
     @routes.post("/api/tts/obs-source")
     async def tts_obs_source(request):
-        """Добавить в OBS источник озвучки (во все сцены) и включить вывод в OBS."""
+        """Добавить в OBS источник озвучки и включить вывод в OBS."""
         from ..config import save_config
         app_, port = ctl.app, ctl.bus.overlay_port
         if app_ is None or not port:
             return web.json_response({"ok": False, "error": "программа ещё запускается"}, status=409)
         try:
-            res = await asyncio.to_thread(app_.obs.ensure_audio_source, TTS_SOURCE,
-                                          f"http://127.0.0.1:{port}/overlay/tts")
+            res = await add_obs_source(request, TTS_SOURCE, "tts", full=False)
         except Exception as e:
             return web.json_response({"ok": False, "error": obs_error_text(e)}, status=400)
         save_config(ctl.config_path, {"tts": {"output": "obs"}})
         return web.json_response({"ok": True, "name": TTS_SOURCE, **res})
+
+    # --- источники программы в OBS: куда ставить ------------------------
+    def obs_place() -> dict:
+        from ..config import load_config
+        o = load_config(ctl.config_path)["obs"]
+        return {k: o[k] for k in PLACE_FIELDS}
+
+    async def add_obs_source(request, name: str, overlay: str, full: bool) -> dict:
+        """Добавить источник программы в OBS. В теле запроса можно прислать
+        sources_place / own_scene / own_scene_everywhere — они запоминаются."""
+        from ..config import save_config
+        app_, port = ctl.app, ctl.bus.overlay_port
+        if app_ is None or not port:
+            raise ValueError("программа ещё запускается")
+        try:
+            data = await request.json()
+        except Exception:
+            data = {}
+        place = obs_place()
+        if isinstance(data, dict):
+            if data.get("sources_place") in ("scenes", "scene"):
+                place["sources_place"] = data["sources_place"]
+            if str(data.get("own_scene") or "").strip():
+                place["own_scene"] = " ".join(str(data["own_scene"]).split())[:100]
+            if "own_scene_everywhere" in data:
+                place["own_scene_everywhere"] = bool(data["own_scene_everywhere"])
+        res = await asyncio.to_thread(app_.obs.ensure_browser_source, name,
+                                      f"http://127.0.0.1:{port}/overlay/{overlay}", full,
+                                      place["sources_place"], place["own_scene"],
+                                      place["own_scene_everywhere"])
+        save_config(ctl.config_path, {"obs": place})
+        return res
+
+    @routes.get("/api/obs/scenes")
+    async def obs_scenes(request):
+        """Сцены OBS для выбора своей сцены и где уже стоят наши источники."""
+        app_ = ctl.app
+        out = {"ok": True, **obs_place(), "scenes": [], "sources": {}}
+        if app_ is None:
+            return web.json_response(out)
+        try:
+            tree = await asyncio.to_thread(app_.obs.scene_tree)
+        except Exception as e:
+            return web.json_response({**out, "ok": False, "error": obs_error_text(e)})
+        out["scenes"] = tree["scenes"]
+        for src in (TTS_SOURCE, ALERTS_SOURCE):
+            out["sources"][src] = [sc for sc, items in tree["items"].items() if src in items]
+        return web.json_response(out)
+
+    # --- алерты ----------------------------------------------------------
+    @routes.get("/api/alerts")
+    async def alerts_state(request):
+        from ..config import load_config
+        from ..alerts import MAX_UPLOAD
+        return web.json_response({"alerts": load_config(ctl.config_path)["alerts"],
+                                  "files": ctl.alerts.files(), "players": len(ctl.alerts.players),
+                                  "obs_source": ALERTS_SOURCE, "max_upload": MAX_UPLOAD})
+
+    @routes.post("/api/alerts/save")
+    async def alerts_save(request):
+        """Сохранить список алертов (действует сразу, без перезапуска)."""
+        from ..alerts import clean_alerts
+        from ..config import save_config
+        data = await request.json()
+        items = clean_alerts(data.get("alerts") if isinstance(data, dict) else None)
+        save_config(ctl.config_path, {"alerts": items})
+        return web.json_response({"ok": True, "alerts": items})
+
+    @routes.post("/api/alerts/test")
+    async def alerts_test(request):
+        """Показать алерт сейчас: по id сохранённого или несохранённый из формы."""
+        from ..alerts import clean_alerts
+        data = await request.json()
+        a = data.get("alert") if isinstance(data, dict) else None
+        if isinstance(a, dict):
+            a = (clean_alerts([a]) or [None])[0]
+        else:
+            a = ctl.alerts.find(str(data.get("id") or ""))
+        if a is None:
+            return web.json_response({"ok": False, "error": "алерт не найден"}, status=404)
+        if not ctl.alerts.fire(a, "Stream Butler", "panel"):
+            return web.json_response({"ok": False, "error": "у алерта не выбран ни один файл"}, status=400)
+        return web.json_response({"ok": True, "players": len(ctl.alerts.players)})
+
+    @routes.post("/api/alerts/skip")
+    async def alerts_skip(request):
+        ctl.bus.publish("alerts_skip")
+        return web.json_response({"ok": True})
+
+    @routes.post("/api/alerts/upload")
+    async def alerts_upload(request):
+        """Загрузить файл алерта (картинка, видео, звук) в папку алертов."""
+        from ..alerts import MAX_UPLOAD, media_kind, safe_filename
+        reader = await request.multipart()
+        part = await reader.next()
+        while part is not None and part.name != "file":
+            part = await reader.next()
+        if part is None or not part.filename:
+            return web.json_response({"ok": False, "error": "нет файла"}, status=400)
+        from urllib.parse import unquote
+        name = safe_filename(unquote(part.filename))  # некоторые клиенты кодируют имя как %D0%9C…
+        if name is None:
+            return web.json_response({"ok": False, "error": "такой тип файла не подходит"}, status=400)
+        d = ctl.alerts.media_dir
+        d.mkdir(parents=True, exist_ok=True)
+        name = ctl.alerts.unique_name(name)
+        tmp, size = d / (name + ".part"), 0
+        try:
+            with tmp.open("wb") as f:
+                while chunk := await part.read_chunk(1 << 20):
+                    size += len(chunk)
+                    if size > MAX_UPLOAD:
+                        raise ValueError("файл больше 300 МБ")
+                    f.write(chunk)
+            tmp.replace(d / name)
+        except ValueError as e:
+            tmp.unlink(missing_ok=True)
+            return web.json_response({"ok": False, "error": str(e)}, status=413)
+        except Exception:
+            tmp.unlink(missing_ok=True)
+            raise
+        return web.json_response({"ok": True, "name": name, "kind": media_kind(name), "size": size})
+
+    @routes.get("/alerts-media/{name}")
+    async def alerts_media(request):
+        path = ctl.alerts.media_path(request.match_info["name"])
+        if path is None:
+            raise web.HTTPNotFound()
+        return web.FileResponse(path)
+
+    @routes.post("/api/alerts/obs-source")
+    async def alerts_obs_source(request):
+        """Добавить в OBS источник алертов (на весь холст, свой звук в микшере)."""
+        try:
+            res = await add_obs_source(request, ALERTS_SOURCE, "alerts", full=True)
+        except Exception as e:
+            return web.json_response({"ok": False, "error": obs_error_text(e)}, status=400)
+        return web.json_response({"ok": True, "name": ALERTS_SOURCE, **res})
 
     @routes.post("/api/tts/skip")
     async def tts_skip(request):
@@ -489,7 +633,10 @@ def make_app(ctl: Controller) -> web.Application:
         from ..paths import LOG_FILE, data_home
         what = (await request.json()).get("what")
         home = data_home()
+        if what == "alerts":
+            ctl.alerts.media_dir.mkdir(parents=True, exist_ok=True)
         target = {"data": home, "models": home / "models", "log": home / LOG_FILE,
+                  "alerts": ctl.alerts.media_dir,
                   "markers": home / ctl.cfg["output"]["log_file"]}.get(what)
         if target is None:
             return web.json_response({"ok": False, "error": "неизвестно, что открыть"}, status=400)

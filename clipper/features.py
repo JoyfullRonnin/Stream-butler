@@ -304,6 +304,12 @@ class Features:
                 play_sound({"sound": True, "sound_file": target})
             elif action in ("clip", "marker"):
                 await self.app.queue.put(Trigger(action, "reward", f"награда от {user}"))
+            elif action == "alert":  # алерт из вкладки «Алерты»; цель — его название
+                a = self.app.alerts.find(target.strip())
+                if a is None:
+                    print(f"[награды] алерт «{target}» не найден (вкладка «Алерты»)")
+                else:
+                    self.app.alerts.fire(a, user, "reward")
             elif action == "tts":  # озвучить текст зрителя; цель — голос награды, если задан
                 if self.app.tts.say(user, text, user_id=user_id, voice=target.strip()) and self.app.tts.pending > 1:
                     print(f"    озвучка в очереди (впереди {self.app.tts.pending - 1})")

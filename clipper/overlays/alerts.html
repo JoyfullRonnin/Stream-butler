@@ -1,0 +1,129 @@
+<!doctype html>
+<!--
+  Алерты зрителей для OBS: картинка со звуком, видео или просто звук по
+  команде или слову в чате (настраиваются во вкладке «Алерты»).
+  Браузерный источник на весь экран, прозрачный фон, звук идёт своей
+  дорожкой в микшер OBS («Управлять звуком через OBS»). Отдельный от
+  озвучки сообщений. Адрес: http://127.0.0.1:8765/overlay/alerts
+  ?preview=1 — предпросмотр в панели: не считается источником OBS,
+  показывает те же алерты без звука.
+-->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Stream Butler Alerts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root{--px:.16vw}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+  body.preview{background:repeating-conic-gradient(#20222e 0 25%,#181a24 0 50%) 0 0/24px 24px}
+  .stage{position:absolute;inset:0;display:flex;padding:3vw;box-sizing:border-box;pointer-events:none}
+  .box{display:flex;flex-direction:column;align-items:center;gap:1vw;max-height:100%;
+    animation:in .35s steps(5) both}
+  .box.out{animation:out .35s steps(5) both}
+  .box img,.box video{display:block;width:100%;max-height:80vh;object-fit:contain}
+  .cap{font-family:"Press Start 2P",monospace;-webkit-font-smoothing:none;color:#fff;
+    font-size:1.5vw;line-height:1.5;text-align:center;max-width:60vw;word-break:break-word;
+    text-shadow:var(--px) var(--px) 0 #000,calc(var(--px)*-1) var(--px) 0 #000,
+      var(--px) calc(var(--px)*-1) 0 #000,calc(var(--px)*-1) calc(var(--px)*-1) 0 #000,
+      0 calc(var(--px)*3) 0 rgba(0,0,0,.55)}
+  .center{justify-content:center;align-items:center}
+  .top{justify-content:center;align-items:flex-start}
+  .bottom{justify-content:center;align-items:flex-end}
+  .top-left{justify-content:flex-start;align-items:flex-start}
+  .top-right{justify-content:flex-end;align-items:flex-start}
+  .bottom-left{justify-content:flex-start;align-items:flex-end}
+  .bottom-right{justify-content:flex-end;align-items:flex-end}
+  @keyframes in{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+  @keyframes out{from{opacity:1;transform:none}to{opacity:0;transform:scale(.85)}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage"></div>
+<script>
+const preview = new URLSearchParams(location.search).has("preview");
+if (preview) document.body.classList.add("preview");
+const stage = document.getElementById("stage");
+const queue = [];
+let ws = null, cur = null;   // cur = {id, stop()}
+
+function send(obj) {
+  try { ws && ws.readyState === 1 && ws.send(JSON.stringify(obj)); } catch (e) {}
+}
+
+function next() {
+  if (cur || !queue.length) return;
+  show(queue.shift());
+}
+
+function show(a) {
+  stage.className = "stage " + (a.position || "center");
+  const box = document.createElement("div");
+  box.className = "box";
+  box.style.width = (a.size || 40) + "vw";
+  const vol = Math.max(0, Math.min(1, (a.volume ?? 80) / 100));
+  let media = null, sound = null, timer = null, finished = false;
+  const done = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timer);
+    for (const m of [media, sound]) if (m && m.pause) { try { m.pause(); m.removeAttribute("src"); m.load(); } catch (e) {} }
+    box.classList.add("out");
+    setTimeout(() => { box.remove(); cur = null; next(); }, 350);
+  };
+  cur = {id: a.id, stop: done};
+
+  // что держит алерт на экране: видео — до конца; звук — до конца, но не
+  // меньше длительности; картинка без звука — длительность
+  let waits = 0;
+  const part = () => { if (--waits <= 0) done(); };
+  if (a.kind === "video" && a.media) {
+    media = document.createElement("video");
+    media.src = a.media; media.autoplay = true; media.playsInline = true;
+    media.volume = vol; media.muted = preview;
+    waits++; media.onended = part; media.onerror = part;
+    media.play && media.play().catch(() => { media.muted = true; media.play().catch(part); });
+  } else if (a.kind === "image" && a.media) {
+    media = document.createElement("img");
+    media.src = a.media; media.alt = "";
+  }
+  if (a.sound) {
+    sound = new Audio(a.sound);
+    sound.volume = vol;
+    waits++; sound.onended = part; sound.onerror = part;
+    if (preview) { sound.muted = true; }
+    sound.play().catch(part);
+  }
+  const minMs = Math.max(1, a.duration || 5) * 1000;
+  if (a.kind !== "video") { waits++; timer = setTimeout(part, minMs); }
+  // страховка от зависших файлов
+  setTimeout(done, a.kind === "video" ? 5 * 60 * 1000 : Math.max(minMs, 60 * 1000));
+
+  if (media) box.appendChild(media);
+  if (a.text) {
+    const cap = document.createElement("div");
+    cap.className = "cap"; cap.textContent = a.text;
+    box.appendChild(cap);
+  }
+  stage.appendChild(box);
+}
+
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => { if (!preview) send({type: "alerts_player"}); };
+  ws.onmessage = e => {
+    let m;
+    try { m = JSON.parse(e.data); } catch (_) { return; }
+    if (m.type === "alert") {
+      if (queue.length < 20) queue.push(m);
+      next();
+    } else if (m.type === "alerts_skip" && cur) cur.stop();
+    else if (m.type === "alerts_clear") { queue.length = 0; if (cur) cur.stop(); }
+  };
+  ws.onclose = () => { setTimeout(connect, 2000); };
+}
+connect();
+</script>
+</body>
+</html>

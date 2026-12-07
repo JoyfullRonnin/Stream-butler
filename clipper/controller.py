@@ -36,6 +36,21 @@ class Controller:
                            publish=lambda **kw: self.bus.publish("tts", **kw),
                            emit=self.bus.publish,
                            choices=ViewerVoices(data_home() / "tts_voices.json"))
+        # алерты зрителей: список читается из файла (с кэшем по времени
+        # изменения), поэтому правки из панели действуют без перезапуска
+        from .alerts import Alerts
+        self._alerts_cache: tuple = (None, [])
+        self.alerts = Alerts(self._alerts_list, emit=self.bus.publish, media_dir=data_home() / "alerts")
+
+    def _alerts_list(self) -> list:
+        from pathlib import Path
+        try:
+            mtime = Path(self.config_path).stat().st_mtime_ns
+        except OSError:
+            mtime = None
+        if mtime is None or mtime != self._alerts_cache[0]:
+            self._alerts_cache = (mtime, load_config(self.config_path)["alerts"])
+        return self._alerts_cache[1]
 
     # --- управление из панели ----------------------------------------------
     def restart(self) -> None:
@@ -206,7 +221,8 @@ class Controller:
         self._restart.clear()
         try:
             self.cfg = load_config(self.config_path)
-            self.app = App(self.cfg, bus=self.bus, interactive_twitch=False, tts=self.tts)
+            self.app = App(self.cfg, bus=self.bus, interactive_twitch=False, tts=self.tts,
+                           alerts=self.alerts)
         except Exception as e:
             self._fail(e)
             await self._restart.wait()

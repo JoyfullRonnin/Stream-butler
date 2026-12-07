@@ -259,41 +259,106 @@ class OverlayServerTest(unittest.TestCase):
         asyncio.run(go())
 
 
+class FakeObs:
+    """Сцены OBS для проверки раскладки: scenes = {сцена: [источники]},
+    вложенная сцена — источник с именем другой сцены."""
+    def __init__(self, scenes, inputs=None, canvas=(2560, 1440)):
+        self.scenes = {k: list(v) for k, v in scenes.items()}
+        self.inputs = dict(inputs or {})
+        self.canvas, self.calls, self.n = canvas, [], 100
+
+    def send(self, req, data=None, raw=False):
+        self.calls.append((req, data))
+        d = data or {}
+        if req == "GetSceneList":
+            return {"scenes": [{"sceneName": n} for n in reversed(list(self.scenes))]}
+        if req == "GetInputList":
+            return {"inputs": [{"inputName": n, "unversionedInputKind": k} for n, k in self.inputs.items()]}
+        if req == "GetSceneItemList":
+            return {"sceneItems": [{"sourceName": n, "sceneItemId": i,
+                                    "sourceType": "OBS_SOURCE_TYPE_SCENE" if n in self.scenes else "OBS_SOURCE_TYPE_INPUT"}
+                                   for i, n in enumerate(self.scenes[d["sceneName"]])]}
+        if req == "GetSceneItemId":
+            items = self.scenes[d["sceneName"]]
+            if d["sourceName"] not in items:
+                raise RuntimeError("нет")
+            return {"sceneItemId": items.index(d["sourceName"])}
+        if req == "RemoveSceneItem":
+            self.scenes[d["sceneName"]].pop(d["sceneItemId"])
+        if req == "CreateScene":
+            self.scenes[d["sceneName"]] = []
+        if req == "CreateInput":
+            self.inputs[d["inputName"]] = d["inputKind"]
+            self.scenes[d["sceneName"]].append(d["inputName"])
+            return {"sceneItemId": len(self.scenes[d["sceneName"]]) - 1}
+        if req == "CreateSceneItem":
+            self.scenes[d["sceneName"]].append(d["sourceName"])
+            return {"sceneItemId": len(self.scenes[d["sceneName"]]) - 1}
+        if req == "GetVideoSettings":
+            return {"baseWidth": self.canvas[0], "baseHeight": self.canvas[1]}
+        return {}
+
+
+def fake_obs(fake):
+    from clipper.obs import OBS
+    obs = OBS("h", 1, "")
+    obs._cl = fake
+    return obs
+
+
 class ObsSourceTest(unittest.TestCase):
+    TTS = "Stream Butler TTS"
+
     def test_added_to_every_scene(self):
-        from clipper.obs import OBS
-        calls = []
-        have = {("Игра", "Stream Butler TTS")}
-
-        class Client:
-            def send(self, req, data=None, raw=False):
-                calls.append((req, data))
-                if req == "GetSceneList":
-                    return {"scenes": [{"sceneName": "Перерыв"}, {"sceneName": "Игра"}]}
-                if req == "GetInputList":
-                    return {"inputs": [{"inputName": "Stream Butler TTS", "unversionedInputKind": "browser_source"}]}
-                if req == "GetSceneItemId":
-                    if (data["sceneName"], data["sourceName"]) not in have:
-                        raise RuntimeError("нет")
-                    return {"sceneItemId": 1}
-                if req == "CreateSceneItem":
-                    return {"sceneItemId": 7}
-                return {}
-
-        obs = OBS("h", 1, "")
-        obs._cl = Client()
-        res = obs.ensure_audio_source("Stream Butler TTS", "http://127.0.0.1:8765/overlay/tts")
-        self.assertEqual(res, {"created": False, "scenes": ["Перерыв"]})
-        settings = next(d for r, d in calls if r == "SetInputSettings")["inputSettings"]
+        fake = FakeObs({"Игра": [self.TTS], "Перерыв": []}, {self.TTS: "browser_source"})
+        res = fake_obs(fake).ensure_audio_source(self.TTS, "http://127.0.0.1:8765/overlay/tts")
+        self.assertEqual(res["scenes"], ["Перерыв"])
+        self.assertFalse(res["created"])
+        settings = next(d for r, d in fake.calls if r == "SetInputSettings")["inputSettings"]
         self.assertTrue(settings["reroute_audio"])
-        self.assertIn(("CreateSceneItem", {"sceneName": "Перерыв", "sourceName": "Stream Butler TTS",
-                                          "sceneItemEnabled": True}), calls)
+        self.assertEqual(settings["width"], 64)
+        self.assertEqual(fake.scenes, {"Игра": [self.TTS], "Перерыв": [self.TTS]})
 
-        obs._cl = types.SimpleNamespace(send=lambda req, data=None, raw=False: (
-            {"scenes": [{"sceneName": "A"}]} if req == "GetSceneList" else
-            {"inputs": [{"inputName": "Stream Butler TTS", "inputKind": "image_source"}]} if req == "GetInputList" else {}))
+        fake = FakeObs({"A": []}, {self.TTS: "image_source"})
         with self.assertRaises(ValueError):
-            obs.ensure_audio_source("Stream Butler TTS", "u")
+            fake_obs(fake).ensure_audio_source(self.TTS, "u")
+
+    def test_nested_scene_is_respected(self):
+        # раскладка стримера: озвучка в сцене «Уведомления», та — во всех сценах
+        fake = FakeObs({"Уведомления": [self.TTS], "Игра": ["Камера", "Уведомления"],
+                        "Перерыв": ["Уведомления"]}, {self.TTS: "browser_source", "Камера": "dshow_input"})
+        before = copy.deepcopy(fake.scenes)
+        res = fake_obs(fake).ensure_browser_source(self.TTS, "u")
+        self.assertEqual(res["scenes"], [])
+        self.assertEqual(fake.scenes, before)
+        # алерты в «каждую сцену»: только в верхние, а не в «Уведомления» и не дважды
+        res = fake_obs(fake).ensure_browser_source("Stream Butler Alerts", "u", full=True)
+        self.assertTrue(res["created"])
+        self.assertEqual(sorted(res["scenes"]), ["Игра", "Перерыв"])
+        settings = next(d for r, d in fake.calls if r == "CreateInput")["inputSettings"]
+        self.assertEqual((settings["width"], settings["height"]), (2560, 1440))
+
+    def test_own_scene(self):
+        fake = FakeObs({"Игра": [self.TTS], "Перерыв": [self.TTS]}, {self.TTS: "browser_source"})
+        obs = fake_obs(fake)
+        res = obs.ensure_browser_source(self.TTS, "u", place="scene", own_scene="Stream Butler")
+        self.assertEqual(res["own_scene"], "Stream Butler")
+        self.assertEqual(sorted(res["removed"]), ["Игра", "Перерыв"])
+        self.assertEqual(sorted(res["nested"]), ["Игра", "Перерыв"])
+        self.assertEqual(fake.scenes, {"Игра": ["Stream Butler"], "Перерыв": ["Stream Butler"],
+                                       "Stream Butler": [self.TTS]})
+        # второй источник в ту же сцену: сцена второй раз не вкладывается
+        res = obs.ensure_browser_source("Stream Butler Alerts", "u", True, "scene", "Stream Butler")
+        self.assertEqual(res["nested"], [])
+        self.assertEqual(fake.scenes["Stream Butler"], [self.TTS, "Stream Butler Alerts"])
+
+    def test_existing_scene_without_nesting(self):
+        fake = FakeObs({"Уведомления": [], "Игра": []}, {})
+        res = fake_obs(fake).ensure_browser_source("Stream Butler Alerts", "u", True, "scene",
+                                                   "Уведомления", everywhere=False)
+        self.assertEqual(res["nested"], [])
+        self.assertEqual(fake.scenes, {"Уведомления": ["Stream Butler Alerts"], "Игра": []})
+        self.assertNotIn("CreateScene", [r for r, _ in fake.calls])
 
 
 class ElevenTest(unittest.TestCase):

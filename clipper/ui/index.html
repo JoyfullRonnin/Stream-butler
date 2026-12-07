@@ -575,12 +575,9 @@ const I18N = {en: {
 "В колонки (устройство Windows)":"Speakers (Windows device)",
 "В OBS отдельным источником":"OBS, as a separate source",
 "Звук идёт в устройство вывода Windows, как и звук наград. Зрители услышат озвучку, если OBS захватывает «Звук рабочего стола».":"Sound goes to the Windows output device, like the reward sound. Viewers hear it if OBS captures Desktop Audio.",
-"Программа добавит в OBS невидимый источник «{name}» во все сцены. У озвучки будет своя дорожка в микшере OBS: там её громкость и фильтры. Вы слышите её через мониторинг OBS. Добавили новые сцены — нажмите кнопку ещё раз.":"The app adds an invisible source “{name}” to every OBS scene. Text-to-speech gets its own track in the OBS mixer, with its own volume and filters. You hear it through OBS monitoring. Added new scenes? Press the button again.",
 "Добавить источник в OBS":"Add the source to OBS",
 "Источник в OBS подключён":"The OBS source is connected",
 "Источник в OBS не подключён: пока озвучка играет в колонки.":"The OBS source is not connected: text-to-speech plays through the speakers for now.",
-"Источник «{name}» добавлен в сцены: {s}":"Source “{name}” added to scenes: {s}",
-"Источник «{name}» уже есть во всех сценах":"Source “{name}” is already in every scene",
 "В таблице наград ещё нет озвучки.":"There is no text-to-speech reward in the table yet.",
 "+ Добавить награду «Сказать голосом»":"+ Add the “Say it out loud” reward",
 "Озвучка включена":"Text-to-speech on",
@@ -648,6 +645,71 @@ const I18N = {en: {
 "голос зрителя":"viewer's voice",
 "имя для команды":"name for the command",
 "новый":"new",
+"+ Добавить алерт":"+ Add an alert",
+"{user} запустил алерт!":"{user} triggered an alert!",
+"{user} — имя зрителя. Можно оставить пустой.":"{user} is the viewer's name. Can be left empty.",
+"«В каждую сцену» не трогает вашу раскладку: если источник уже виден в сцене через вложенную сцену, второй раз он туда не добавится. «В одну сцену» собирает озвучку и алерты в одной сцене, которую потом ставят во все остальные.":"“Into every scene” keeps your layout: if the source is already visible in a scene through a nested scene, it won't be added there twice. “Into one scene” gathers read-aloud and alerts in one scene, which then goes into all the others.",
+"Адрес для OBS вручную":"Address for adding to OBS by hand",
+"Алерт (вкладка «Алерты»)":"Alert (Alerts tab)",
+"Алертов пока нет":"No alerts yet",
+"Алерты":"Alerts",
+"Алерты показывает отдельный браузерный источник «{name}» на весь экран, не тот, что у озвучки. Звук у него своей дорожкой в микшере OBS.":"Alerts are shown by a separate full-screen browser source “{name}”, not the read-aloud one. Its sound has its own track in the OBS mixer.",
+"Алерты сохранены":"Alerts saved",
+"В каждую сцену":"Into every scene",
+"В одну сцену (для уведомлений)":"Into one scene (for notifications)",
+"Включён":"Enabled",
+"Вложить сцену во все сцены":"Nest the scene into all scenes",
+"Выберите свою сцену (например, с уведомлениями) или впишите новое имя: программа создаст такую сцену. Источник из других сцен уберётся, чтобы звук не двоился.":"Pick one of your scenes (for example, your notifications scene) or type a new name and the app will create that scene. The source is removed from other scenes so the sound doesn't play twice.",
+"Выключите, если сами решите, куда поставить эту сцену. Звук из неё слышен, только когда она видна в эфире.":"Turn off if you'll decide yourself where to put this scene. Its sound is heard only while it is visible on stream.",
+"Где на экране":"Position on screen",
+"Длительность, с":"Duration, s",
+"Загружаю {n}…":"Uploading {n}…",
+"Загрузить файл…":"Upload a file…",
+"Звук":"Sound",
+"Зритель пишет в чат команду или слово, и в OBS появляется картинка со звуком, видео или просто звук. Файлы хранятся у вас на компьютере. Алерт можно запускать и наградой за баллы: действие «Алерт» во вкладке «Награды».":"A viewer types a command or a word in chat, and OBS shows an image with sound, a video, or just plays a sound. The files stay on your computer. An alert can also be triggered by a channel points reward: the “Alert” action on the Rewards tab.",
+"Источник алертов в OBS":"Alerts source in OBS",
+"Источник алертов в OBS не подключён: алерты будут видны только в предпросмотре.":"The alerts source in OBS is not connected: alerts will only show in the preview.",
+"Источник алертов в OBS подключён":"The alerts source in OBS is connected",
+"Картинка видна, пока играет звук, но не меньше длительности. Видео играет до конца со своим звуком.":"The image stays while the sound plays, but no shorter than the duration. A video plays to the end with its own sound.",
+"Картинка или видео":"Image or video",
+"Кто может запускать":"Who can trigger",
+"Куда в OBS":"Where in OBS",
+"Название":"Name",
+"Новый алерт":"New alert",
+"Открыть папку с файлами":"Open the files folder",
+"Подпись":"Caption",
+"Показываю в OBS":"Showing in OBS",
+"Показываю в предпросмотре: источник в OBS не подключён":"Showing in the preview: the OBS source is not connected",
+"Предпросмотр (без звука)":"Preview (muted)",
+"Программа добавит в OBS невидимый источник «{name}». У озвучки будет своя дорожка в микшере OBS: там её громкость и фильтры. Вы слышите её через мониторинг OBS. Добавили новые сцены — нажмите кнопку ещё раз.":"The app will add an invisible source “{name}” to OBS. Read-aloud gets its own track in the OBS mixer with its own volume and filters. You hear it through OBS monitoring. Added new scenes? Press the button again.",
+"Пропустить текущий":"Skip current",
+"Размер, % ширины":"Size, % of width",
+"Слева снизу":"Bottom left",
+"Справа сверху":"Top right",
+"Справа снизу":"Bottom right",
+"Слева сверху":"Top left",
+"По центру":"Center",
+"Сверху":"Top",
+"Снизу":"Bottom",
+"Все":"Everyone",
+"Подписчики и выше":"Subscribers and up",
+"VIP и модераторы":"VIPs and moderators",
+"Только модераторы":"Moderators only",
+"Сцена":"Scene",
+"Триггеры":"Triggers",
+"Удалить":"Delete",
+"Удалить алерт «{n}»? Файлы останутся в папке.":"Delete the alert “{n}”? The files stay in the folder.",
+"Файл больше 300 МБ":"The file is larger than 300 MB",
+"Файл загружен. Не забудьте сохранить.":"File uploaded. Don't forget to save.",
+"Через запятую. С «!» — команда (первое слово сообщения), без «!» — слово или фраза в любом месте сообщения.":"Comma-separated. With “!” it's a command (the first word of a message); without “!” it's a word or phrase anywhere in a message.",
+"в сцене «{s}»":"in the scene “{s}”",
+"добавлен в сцены: {s}":"added to scenes: {s}",
+"на одного зрителя, с":"per viewer, s",
+"название алерта":"alert name",
+"сцена вложена в: {s}":"scene nested into: {s}",
+"убран из: {s}":"removed from: {s}",
+"уже виден во всех сценах":"already visible in every scene",
+"— нет —":"— none —",
 }};
 
 "use strict";
@@ -707,7 +769,7 @@ async function act(kind, extra={}){
 // ---------- вкладки и схема настроек ----------
 const TABS = [
   ["dash","Пульт"], ["voice","Голос"], ["scenes","Сцены"], ["cmds","Команды"],
-  ["twitch","Twitch"], ["chat","Чат"], ["rewards","Награды"], ["auto","Авто-клипы"], ["obs","OBS"],
+  ["twitch","Twitch"], ["chat","Чат"], ["rewards","Награды"], ["alerts","Алерты"], ["auto","Авто-клипы"], ["obs","OBS"],
   ["ai","Помощник"], ["app","Приложение"],
 ];
 const TARGETS = [["twitch","Клип на Twitch"],["obs","Файл через OBS"],["both","И то, и другое"]];
@@ -721,7 +783,7 @@ const CAM_FX = [
 const actions = () => [...CAM_FX.map(([k, n]) => ["cam_" + k, t("Камера: ") + t(n)]),
   ["shake",t("Тряска источника")],["scene",t("Сцена на время")],["filter",t("Фильтр на время")],
   ["source",t("Показать источник")],["sound",t("Звук (.wav)")],["clip",t("Клип")],["marker",t("Маркер")],
-  ["tts",t("Озвучить сообщение")]];
+  ["tts",t("Озвучить сообщение")], ["alert",t("Алерт (вкладка «Алерты»)")]];
 const LANGS = [["","Как в Windows"],["ru","Русский"],["en","English"]];
 
 // [путь, подпись, тип, подсказка, параметры]; подписи переводятся при выводе
@@ -1588,6 +1650,7 @@ function rewardsTab(){
     api("/api/tts").then(i => { S.ttsInfo = i; if (S.tab === "rewards") rewardsTab(); }).catch(() => {}).finally(() => rewardsTab.loading = false); }
   const ACT = actions();
   $("#main").innerHTML = datalists() + `<datalist id="dl_any">${[...(S.meta.inputs||[]), ...(S.meta.scenes||[])].map(s => `<option value="${esc(s)}">`).join("")}</datalist>
+    <datalist id="dl_alerts">${(S.cfg.alerts || []).map(a => `<option value="${esc(a.name)}">`).join("")}</datalist>
     <datalist id="dl_tts">${((S.ttsInfo || {}).settings?.presets || []).map(p => `<option value="${esc(p.name)}">`).join("")}</datalist>
     <div class="card"><h3>${t("Звук при покупке награды")}</h3>
       <div class="field"><label for="ra_on">${t("Играть звук")}</label><div><label class="switch"><input type="checkbox" id="ra_on" ${S.cfg.reward_alert?.enabled ? "checked" : ""}><span></span></label></div>
@@ -1597,10 +1660,10 @@ function rewardsTab(){
     <div class="card"><h3>${t("Награды за баллы канала")}</h3>
     <div class="hint" style="margin-bottom:.7rem">${t("Сработает, когда зритель купит награду с таким же названием. «Создать на Twitch» сам заведёт на канале награды, которых там ещё нет (нужно сначала сохранить таблицу).")}</div>
     <div class="scroll-x"><table class="tbl" style="min-width:46rem"><thead><tr><th>${t("Название награды")}</th><th>${t("Действие")}</th><th>${t("Цель")}</th><th>${t("Сек.")}</th><th>${t("Цена")}</th><th>${t("Кулдаун, с")}</th><th></th></tr></thead><tbody>` +
-    rows.map((r, i) => { const cam = (r.action || "").startsWith("cam_"), tts = r.action === "tts"; return `<tr>
+    rows.map((r, i) => { const cam = (r.action || "").startsWith("cam_"), tts = r.action === "tts", al = r.action === "alert"; return `<tr>
       <td><input data-i="${i}" data-k="title" value="${esc(r.title)}"></td>
       <td><select data-i="${i}" data-k="action">${ACT.map(([k, n]) => `<option value="${k}" ${k === r.action ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></td>
-      <td><input data-i="${i}" data-k="target" list="${tts ? "dl_tts" : "dl_any"}" value="${esc(r.target)}" ${cam ? "disabled" : ""} placeholder="${cam ? t("камера сама") : tts ? t("голос зрителя") : esc(tgtHint[r.action] || "")}"></td>
+      <td><input data-i="${i}" data-k="target" list="${tts ? "dl_tts" : al ? "dl_alerts" : "dl_any"}" value="${esc(r.target)}" ${cam ? "disabled" : ""} placeholder="${cam ? t("камера сама") : tts ? t("голос зрителя") : al ? t("название алерта") : esc(tgtHint[r.action] || "")}"></td>
       <td style="width:4.8rem"><input data-i="${i}" data-k="seconds" type="number" min="0" max="600" value="${esc(r.seconds ?? 0)}"></td>
       <td style="width:5.6rem"><input data-i="${i}" data-k="cost" type="number" min="1" value="${esc(r.cost ?? 100)}"></td>
       <td style="width:5.6rem"><input data-i="${i}" data-k="cooldown" type="number" min="0" value="${esc(r.cooldown ?? 0)}"></td>
@@ -1768,7 +1831,8 @@ function ttsCard(){
       <option value="device" ${obs ? "" : "selected"}>${t("В колонки (устройство Windows)")}</option>
       <option value="obs" ${obs ? "selected" : ""}>${t("В OBS отдельным источником")}</option></select></div>
       <div class="help" id="tts_dev_help" ${obs ? "hidden" : ""}>${t("Звук идёт в устройство вывода Windows, как и звук наград. Зрители услышат озвучку, если OBS захватывает «Звук рабочего стола».")}</div>
-      <div id="tts_obs" style="grid-column:1/-1" ${obs ? "" : "hidden"}><div class="help">${t("Программа добавит в OBS невидимый источник «{name}» во все сцены. У озвучки будет своя дорожка в микшере OBS: там её громкость и фильтры. Вы слышите её через мониторинг OBS. Добавили новые сцены — нажмите кнопку ещё раз.", {name: esc(i.obs_source || "")})}</div>
+      <div id="tts_obs" style="grid-column:1/-1" ${obs ? "" : "hidden"}><div class="help">${t("Программа добавит в OBS невидимый источник «{name}». У озвучки будет своя дорожка в микшере OBS: там её громкость и фильтры. Вы слышите её через мониторинг OBS. Добавили новые сцены — нажмите кнопку ещё раз.", {name: esc(i.obs_source || "")})}</div>
+        ${placeHtml("tts_pl")}
         <div class="row" style="margin-top:.4rem"><button class="btn small" id="tts_obsadd">${t("Добавить источник в OBS")}</button>
           <span class="hint grow" id="tts_obsstate">${ttsObsState()}</span></div></div></div>
     <div class="field"><label for="tts_tpl">${t("Что читать")}</label><div><input type="text" id="tts_tpl" value="${esc(s.template)}"></div>
@@ -1864,6 +1928,7 @@ function bindTts(){
     $("#tts_presets").innerHTML = ttsPresetRows(); bindPresetRows();
     $("#tts_presets").querySelector("tr:last-child input")?.focus();
   };
+  bindPlace("tts_pl");
   out.onchange = () => { $("#tts_obs").hidden = out.value !== "obs"; $("#tts_dev_help").hidden = out.value === "obs"; };
   $("#ttscard").querySelectorAll(".range input").forEach(r => r.oninput = () => r.nextElementSibling.textContent = r.value);
   const add = $("#tts_addrw");
@@ -1895,9 +1960,8 @@ function bindTts(){
   $("#tts_save").onclick = () => save();
   $("#tts_obsadd").onclick = async () => {
     $("#tts_obsstate").textContent = t("Загрузка…");
-    try { const r = await api("/api/tts/obs-source", {});
-      await save({output: "obs"}, r.scenes.length ? t("Источник «{name}» добавлен в сцены: {s}", {name: r.name, s: r.scenes.join(", ")})
-                                                  : t("Источник «{name}» уже есть во всех сценах", {name: r.name}));
+    try { const body = placeBody("tts_pl"), r = await api("/api/tts/obs-source", body);
+      placeSaved(body); await save({output: "obs"}, placeResult(r));
     } catch(e){ $("#tts_obsstate").textContent = t("Не получилось: ") + e.message; }
   };
   const forget = $("#tts_forget");
@@ -1907,6 +1971,176 @@ function bindTts(){
     catch(e){ $("#tts_state").textContent = t("Не получилось: ") + e.message; }
   };
   $("#tts_skip").onclick = () => api("/api/tts/skip", {}).catch(e => toast(e.message));
+}
+
+// ---------- куда ставить источники программы в OBS (озвучка, алерты) ----------
+function placeHtml(p){
+  const o = S.cfg.obs || {}, one = o.sources_place === "scene";
+  return `<div class="field"><label for="${p}_place">${t("Куда в OBS")}</label><div><select id="${p}_place">
+      <option value="scenes" ${one ? "" : "selected"}>${t("В каждую сцену")}</option>
+      <option value="scene" ${one ? "selected" : ""}>${t("В одну сцену (для уведомлений)")}</option></select></div>
+      <div class="help">${t("«В каждую сцену» не трогает вашу раскладку: если источник уже виден в сцене через вложенную сцену, второй раз он туда не добавится. «В одну сцену» собирает озвучку и алерты в одной сцене, которую потом ставят во все остальные.")}</div></div>
+    <div id="${p}_own" ${one ? "" : "hidden"}>
+      <div class="field"><label for="${p}_scene">${t("Сцена")}</label><div><input type="text" id="${p}_scene" list="dl_scene" value="${esc(o.own_scene || "Stream Butler")}"></div>
+        <div class="help">${t("Выберите свою сцену (например, с уведомлениями) или впишите новое имя: программа создаст такую сцену. Источник из других сцен уберётся, чтобы звук не двоился.")}</div></div>
+      <div class="field"><label for="${p}_every">${t("Вложить сцену во все сцены")}</label><div><label class="switch"><input type="checkbox" id="${p}_every" ${o.own_scene_everywhere !== false ? "checked" : ""}><span></span></label></div>
+        <div class="help">${t("Выключите, если сами решите, куда поставить эту сцену. Звук из неё слышен, только когда она видна в эфире.")}</div></div></div>`;
+}
+function bindPlace(p){
+  const sel = $("#" + p + "_place");
+  if (sel) sel.onchange = () => { $("#" + p + "_own").hidden = sel.value !== "scene"; };
+}
+function placeBody(p){
+  return {sources_place: $("#" + p + "_place").value, own_scene: $("#" + p + "_scene").value.trim(),
+          own_scene_everywhere: $("#" + p + "_every").checked};
+}
+// место сохранено сервером: в панели это не несохранённая правка
+function placeSaved(body){
+  for (const c of [S.cfg, S.orig]) if (c) c.obs = {...(c.obs || {}), ...body};
+  dirty();
+}
+function placeResult(r){
+  const parts = [];
+  if (r.own_scene) parts.push(t("в сцене «{s}»", {s: r.own_scene}));
+  else if (r.scenes.length) parts.push(t("добавлен в сцены: {s}", {s: r.scenes.join(", ")}));
+  if (r.nested?.length) parts.push(t("сцена вложена в: {s}", {s: r.nested.join(", ")}));
+  if (r.removed?.length) parts.push(t("убран из: {s}", {s: r.removed.join(", ")}));
+  if (!r.own_scene && !r.scenes.length) parts.push(t("уже виден во всех сценах"));
+  return `«${r.name}»: ` + parts.join("; ");
+}
+
+// ---------- алерты (вкладка «Алерты») ----------
+const AL_WHO = [
+  ["all","Все"],["subs","Подписчики и выше"],["vip","VIP и модераторы"],["mods","Только модераторы"]];
+const AL_POS = [
+  ["center","По центру"],["top","Сверху"],["bottom","Снизу"],["top-left","Слева сверху"],
+  ["top-right","Справа сверху"],["bottom-left","Слева снизу"],["bottom-right","Справа снизу"]];
+function alertsObsState(){
+  return (S.alertsInfo || {}).players ? t("Источник алертов в OBS подключён") : t("Источник алертов в OBS не подключён: алерты будут видны только в предпросмотре.");
+}
+function alFileOptions(kinds, cur){
+  const files = ((S.alertsInfo || {}).files || []).filter(f => kinds.includes(f.kind));
+  const names = files.map(f => f.name);
+  if (cur && !names.includes(cur)) names.unshift(cur);
+  return `<option value="">${t("— нет —")}</option>` +
+    names.map(n => `<option value="${esc(n)}" ${n === cur ? "selected" : ""}>${esc(n)}</option>`).join("") +
+    `<option value="__upload">${t("Загрузить файл…")}</option>`;
+}
+function alertCard(a, i){
+  const opt = (list, cur) => list.map(([k, n]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${esc(t(n))}</option>`).join("");
+  const range = (k, v, min, max) => `<div class="range"><input type="range" data-a="${i}" data-k="${k}" min="${min}" max="${max}" value="${esc(v)}"><output>${esc(v)}</output></div>`;
+  const f = (label, html, help = "") => `<div class="field"><label>${label}</label><div>${html}</div>${help ? `<div class="help">${help}</div>` : ""}</div>`;
+  return `<div class="card al-card" style="background:var(--bg);margin:.7rem 0 0">
+    <div class="row"><label class="switch" title="${t("Включён")}"><input type="checkbox" data-a="${i}" data-k="enabled" ${a.enabled !== false ? "checked" : ""}><span></span></label>
+      <input type="text" class="inp grow" data-a="${i}" data-k="name" value="${esc(a.name)}" placeholder="${t("Название")}" style="font-weight:600">
+      <button class="btn small" data-altest="${i}">${t("▶ Проверить")}</button>
+      <button class="btn small danger" data-aldel="${i}" title="${t("Удалить")}">✕</button></div>
+    ${f(t("Триггеры"), `<input type="text" data-a="${i}" data-k="triggers" value="${esc((a.triggers || []).join(", "))}" placeholder="!бум, ура">`,
+       t("Через запятую. С «!» — команда (первое слово сообщения), без «!» — слово или фраза в любом месте сообщения."))}
+    ${f(t("Кто может запускать"), `<select data-a="${i}" data-k="who">${opt(AL_WHO, a.who)}</select>`)}
+    ${f(t("Кулдаун, с"), `<div class="row"><input type="number" class="inp" style="width:6rem" min="0" max="3600" data-a="${i}" data-k="cooldown" value="${esc(a.cooldown ?? 30)}">
+       <span class="hint">${t("на одного зрителя, с")}</span><input type="number" class="inp" style="width:6rem" min="0" max="3600" data-a="${i}" data-k="user_cooldown" value="${esc(a.user_cooldown ?? 0)}"></div>`)}
+    ${f(t("Картинка или видео"), `<select data-a="${i}" data-k="media">${alFileOptions(["image", "video"], a.media)}</select>`)}
+    ${f(t("Звук"), `<select data-a="${i}" data-k="sound">${alFileOptions(["audio"], a.sound)}</select>`,
+       t("Картинка видна, пока играет звук, но не меньше длительности. Видео играет до конца со своим звуком."))}
+    ${f(t("Подпись"), `<input type="text" data-a="${i}" data-k="text" value="${esc(a.text || "")}" placeholder="${t("{user} запустил алерт!")}">`, t("{user} — имя зрителя. Можно оставить пустой."))}
+    ${f(t("Длительность, с"), `<input type="number" min="1" max="60" step="0.5" data-a="${i}" data-k="duration" value="${esc(a.duration ?? 5)}">`)}
+    ${f(t("Где на экране"), `<select data-a="${i}" data-k="position">${opt(AL_POS, a.position)}</select>`)}
+    ${f(t("Размер, % ширины"), range("size", a.size ?? 40, 5, 100))}
+    ${f(t("Громкость, %"), range("volume", a.volume ?? 80, 0, 100))}
+  </div>`;
+}
+function alertsTab(){
+  if (!S.alertsInfo) {
+    if (!alertsTab.loading) { alertsTab.loading = true;
+      api("/api/alerts").then(x => { S.alertsInfo = x; S.alertsEdit = clone(x.alerts); if (S.tab === "alerts") alertsTab(); })
+        .catch(e => toast(t("Не получилось: ") + e.message)).finally(() => alertsTab.loading = false); }
+    $("#main").innerHTML = `<div class="empty">${t("Загрузка…")}</div>`; return;
+  }
+  const i = S.alertsInfo, list = S.alertsEdit ||= clone(i.alerts);
+  const url = `http://127.0.0.1:${location.port}/overlay/alerts`;
+  $("#main").innerHTML = datalists() + `
+    <div class="card"><h3>${t("Источник алертов в OBS")}</h3>
+      <div class="hint">${t("Алерты показывает отдельный браузерный источник «{name}» на весь экран, не тот, что у озвучки. Звук у него своей дорожкой в микшере OBS.", {name: esc(i.obs_source)})}</div>
+      ${placeHtml("al")}
+      <div class="row" style="margin-top:.6rem"><button class="btn small primary" id="al_obsadd">${t("Добавить источник в OBS")}</button>
+        <span class="hint grow" id="al_obsstate">${alertsObsState()}</span></div>
+      <div class="field"><label for="al_url">${t("Адрес для OBS вручную")}</label><div><input type="text" id="al_url" readonly value="${esc(url)}"></div></div>
+      <div style="margin-top:.6rem"><div class="hint" style="margin-bottom:.3rem">${t("Предпросмотр (без звука)")}</div>
+        <iframe src="/overlay/alerts?preview=1" title="preview" style="width:100%;max-width:40rem;aspect-ratio:16/9;border:1px solid var(--line);border-radius:.5rem;display:block"></iframe></div></div>
+    <div class="card"><h3>${t("Алерты")}</h3>
+      <div class="hint">${t("Зритель пишет в чат команду или слово, и в OBS появляется картинка со звуком, видео или просто звук. Файлы хранятся у вас на компьютере. Алерт можно запускать и наградой за баллы: действие «Алерт» во вкладке «Награды».")}</div>
+      <div id="al_list">${list.map(alertCard).join("") || `<div class="empty">${t("Алертов пока нет")}</div>`}</div>
+      <div class="row" style="margin-top:.8rem"><button class="btn small" id="al_add">${t("+ Добавить алерт")}</button>
+        <button class="btn small primary" id="al_save">${t("Сохранить")}</button>
+        <button class="btn small" id="al_folder">${t("Открыть папку с файлами")}</button>
+        <button class="btn small" id="al_skip">${t("Пропустить текущий")}</button>
+        <span class="hint grow" id="al_state"></span></div>
+      <input type="file" id="al_file" hidden></div>`;
+  bindPlace("al");
+  const state = msg => { $("#al_state").textContent = msg; };
+  $("#main").querySelectorAll("[data-a]").forEach(el => {
+    const a = list[+el.dataset.a], k = el.dataset.k;
+    el.addEventListener(el.tagName === "SELECT" || el.type === "checkbox" ? "change" : "input", () => {
+      if (el.type === "range") el.nextElementSibling.textContent = el.value;
+      if ((k === "media" || k === "sound") && el.value === "__upload") { el.value = a[k] || ""; alUpload(a, k); return; }
+      a[k] = el.type === "checkbox" ? el.checked : k === "triggers" ? el.value.split(",").map(x => x.trim()).filter(Boolean)
+        : el.type === "number" || el.type === "range" ? +el.value : el.value;
+      state(t("Есть несохранённые изменения"));
+    });
+  });
+  $("#main").querySelectorAll("[data-aldel]").forEach(b => b.onclick = () => {
+    const a = list[+b.dataset.aldel];
+    if (!confirm(t("Удалить алерт «{n}»? Файлы останутся в папке.", {n: a.name || ""}))) return;
+    list.splice(+b.dataset.aldel, 1); alertsTab(); state(t("Есть несохранённые изменения"));
+  });
+  $("#main").querySelectorAll("[data-altest]").forEach(b => b.onclick = async () => {
+    try { const r = await api("/api/alerts/test", {alert: list[+b.dataset.altest]});
+      state(r.players ? t("Показываю в OBS") : t("Показываю в предпросмотре: источник в OBS не подключён")); }
+    catch(e){ state(t("Не получилось: ") + e.message); }
+  });
+  $("#al_add").onclick = () => {
+    list.push({name: t("Новый алерт"), enabled: true, triggers: [], who: "all", cooldown: 30, user_cooldown: 0,
+      media: "", sound: "", text: "", duration: 5, position: "center", size: 40, volume: 80});
+    alertsTab(); state(t("Есть несохранённые изменения"));
+    $("#al_list").lastElementChild?.scrollIntoView({block: "nearest"});
+  };
+  $("#al_save").onclick = async () => {
+    try { const r = await api("/api/alerts/save", {alerts: list});
+      S.alertsInfo.alerts = r.alerts; S.alertsEdit = clone(r.alerts);
+      for (const c of [S.cfg, S.orig]) if (c) c.alerts = clone(r.alerts);
+      dirty(); alertsTab(); toast(t("Алерты сохранены"));
+    } catch(e){ state(t("Не получилось: ") + e.message); }
+  };
+  $("#al_folder").onclick = () => api("/api/open", {what: "alerts"}).catch(e => toast(t("Не получилось: ") + e.message));
+  $("#al_skip").onclick = () => api("/api/alerts/skip", {}).catch(e => toast(e.message));
+  $("#al_obsadd").onclick = async () => {
+    $("#al_obsstate").textContent = t("Загрузка…");
+    try { const body = placeBody("al"), r = await api("/api/alerts/obs-source", body);
+      placeSaved(body); $("#al_obsstate").textContent = alertsObsState(); toast(placeResult(r)); }
+    catch(e){ $("#al_obsstate").textContent = t("Не получилось: ") + e.message; }
+  };
+}
+function alUpload(a, k){
+  const inp = $("#al_file");
+  inp.accept = k === "sound" ? ".mp3,.wav,.ogg,.m4a,.opus,.flac" : ".png,.jpg,.jpeg,.gif,.webp,.apng,.mp4,.webm,.mov,.m4v";
+  inp.value = "";
+  inp.onchange = async () => {
+    const file = inp.files[0]; if (!file) return;
+    if (file.size > (S.alertsInfo.max_upload || 3e8)) { toast(t("Файл больше 300 МБ")); return; }
+    $("#al_state").textContent = t("Загружаю {n}…", {n: file.name});
+    const fd = new FormData(); fd.append("file", file, file.name);
+    try {
+      const r = await fetch("/api/alerts/upload", {method: "POST", body: fd});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.error || r.statusText);
+      S.alertsInfo.files = [...S.alertsInfo.files.filter(f => f.name !== j.name), {name: j.name, kind: j.kind, size: j.size}]
+        .sort((x, y) => x.name.toLowerCase().localeCompare(y.name.toLowerCase()));
+      if ((k === "sound") === (j.kind === "audio")) a[k] = j.name;
+      alertsTab(); $("#al_state").textContent = t("Файл загружен. Не забудьте сохранить.");
+    } catch(e){ $("#al_state").textContent = t("Не получилось: ") + e.message; }
+  };
+  inp.click();
 }
 
 // ---------- виджет чата для OBS (вкладка «Чат») ----------
@@ -2120,6 +2354,7 @@ function render(){
   if (S.tab === "dash") dash();
   else if (S.tab === "scenes") scenesTab();
   else if (S.tab === "rewards") rewardsTab();
+  else if (S.tab === "alerts") alertsTab();
   else if (S.tab === "ai") aiTab();
   else settingsTab(S.tab);
 }
@@ -2176,6 +2411,9 @@ function connect(){
     } else if (m.type === "tts_player") {
       if (S.ttsInfo) S.ttsInfo.obs_players = m.players;
       const st = $("#tts_obsstate"); if (st) st.textContent = ttsObsState();
+    } else if (m.type === "alerts_player") {
+      if (S.alertsInfo) S.alertsInfo.players = m.players;
+      const st = $("#al_obsstate"); if (st) st.textContent = alertsObsState();
     } else if (m.type === "assistant") {
       onAiEvent(m);
     } else if (m.type === "raid") {

@@ -16,6 +16,11 @@ DEFAULTS: dict = {
         "replay_seconds_after": 5,
         "rename_replays": True,
         "record_chapters": True,
+        # куда ставить источники озвучки и алертов: scenes — в каждую сцену,
+        # scene — в одну сцену own_scene (её можно вложить во все сцены)
+        "sources_place": "scenes",
+        "own_scene": "Stream Butler",
+        "own_scene_everywhere": True,
     },
     "twitch": {
         # публичное приложение Twitch (Device Code Flow, без секрета):
@@ -171,6 +176,8 @@ DEFAULTS: dict = {
             "elevenlabs_key": "", "elevenlabs_voice": "", "elevenlabs_model": "eleven_flash_v2_5"},
     # ИИ-помощник в панели: provider = anthropic (ключ API пользователя) или
     # ollama (локальная модель). Ключ хранится только здесь и в панель не отдаётся
+    # алерты зрителей (вкладка «Алерты», clipper/alerts.py): [[alerts]]
+    "alerts": [],
     "assistant": {"provider": "anthropic", "api_key": "", "model": "claude-opus-5-5",
                   "ollama_url": "http://127.0.0.1:11434", "ollama_model": ""},
 }
