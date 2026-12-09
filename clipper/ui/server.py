@@ -464,6 +464,68 @@ def make_app(ctl: Controller) -> web.Application:
         save_config(ctl.config_path, {"alerts": items})
         return web.json_response({"ok": True, "alerts": items})
 
+    # --- чат-бот -----------------------------------------------------------
+    @routes.get("/api/bot")
+    async def bot_state(request):
+        from ..bot import FOLLOW_SCOPE, VARS
+        from ..config import load_config
+        app_ = ctl.app
+        tw = app_.twitch if app_ else None
+        counters = app_.bot.counters.data if app_ else {}
+        bot_api = await app_.bot.bot_account() if app_ else None
+        return web.json_response({"bot": load_config(ctl.config_path)["bot"], "vars": list(VARS),
+                                  "login": (tw.login if tw else "") or "",
+                                  "bot_login": (bot_api.login if bot_api else "") or "",
+                                  "bot_error": app_.bot.bot_error if app_ else "",
+                                  "follow_scope": bool(tw and FOLLOW_SCOPE in tw.scopes),
+                                  "counters": counters})
+
+    @routes.post("/api/bot/save")
+    async def bot_save(request):
+        """Сохранить настройки бота (действуют сразу, без перезапуска)."""
+        from ..bot import clean_bot
+        from ..config import save_config
+        data = await request.json()
+        bot = clean_bot(data.get("bot") if isinstance(data, dict) else None)
+        save_config(ctl.config_path, {"bot": bot})
+        return web.json_response({"ok": True, "bot": bot})
+
+    @routes.post("/api/bot/login")
+    async def bot_login(request):
+        return web.json_response({"ok": True, "started": ctl.bot_login()})
+
+    @routes.post("/api/bot/logout")
+    async def bot_logout(request):
+        await ctl.bot_logout()
+        return web.json_response({"ok": True})
+
+    @routes.post("/api/bot/preview")
+    async def bot_preview(request):
+        """Каким будет ответ команды (в чат не отправляется, счётчик не растёт)."""
+        from ..bot import clean_bot, render
+        app_ = ctl.app
+        if not app_:
+            return web.json_response({"ok": False, "error": "программа не запущена"}, status=409)
+        data = await request.json()
+        cmds = clean_bot({"commands": [data.get("command") or {}]})["commands"]
+        if not cmds:
+            return web.json_response({"ok": False, "error": "нет команды"}, status=400)
+        c = cmds[0]
+        tw = app_.twitch
+        user = (tw.login if tw else "") or "streamer"
+        args = str(data.get("args") or "").split()
+        values = await app_.bot.values(c["reply"], user, (tw.user_id if tw else "") or "", args, c, bump=False)
+        return web.json_response({"ok": True, "text": render(c["reply"], values)})
+
+    @routes.post("/api/bot/counter")
+    async def bot_counter(request):
+        app_ = ctl.app
+        if not app_:
+            return web.json_response({"ok": False, "error": "программа не запущена"}, status=409)
+        data = await request.json()
+        n = app_.bot.counters.set(str(data.get("id") or ""), int(data.get("value") or 0))
+        return web.json_response({"ok": True, "value": n})
+
     @routes.post("/api/alerts/test")
     async def alerts_test(request):
         """Показать алерт сейчас: по id сохранённого или несохранённый из формы."""

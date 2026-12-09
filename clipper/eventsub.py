@@ -11,10 +11,15 @@ import websockets
 EVENTSUB_URL = "wss://eventsub.wss.twitch.tv/ws"
 REWARD = "channel.channel_points_custom_reward_redemption.add"
 RAID = "channel.raid"
+FOLLOW = "channel.follow"
+NAMES = {REWARD: "награды", RAID: "рейды", FOLLOW: "фоллоу"}
 
 
-def wanted_subscriptions(user_id: str, rewards: bool, raids: bool) -> list[tuple[str, dict]]:
+def wanted_subscriptions(user_id: str, rewards: bool, raids: bool,
+                         follows: bool = False) -> list[tuple[str, dict]]:
     subs = []
+    if follows:
+        subs.append((FOLLOW, {"broadcaster_user_id": user_id, "moderator_user_id": user_id}))
     if rewards:
         subs.append((REWARD, {"broadcaster_user_id": user_id}))
     if raids:
@@ -43,9 +48,10 @@ async def run_eventsub(api, subs: list[tuple[str, dict]],
                         session = payload["session"]
                         keepalive = session.get("keepalive_timeout_seconds") or 30
                         if resubscribe:
-                            ok = [await api.eventsub_subscribe(t, c, session["id"]) for t, c in subs]
-                            names = ", ".join("награды" if t == REWARD else "рейды"
-                                              for (t, _), good in zip(subs, ok) if good)
+                            ok = [await (api.eventsub_subscribe(t, c, session["id"], version="2")
+                                         if t == FOLLOW else api.eventsub_subscribe(t, c, session["id"]))
+                                  for t, c in subs]
+                            names = ", ".join(NAMES.get(t, t) for (t, _), good in zip(subs, ok) if good)
                             print(f"[eventsub] подключён: {names or 'подписок нет'}")
                         status(True)
                         backoff = 1

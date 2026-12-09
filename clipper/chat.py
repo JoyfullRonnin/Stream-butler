@@ -61,7 +61,29 @@ def parse_line(line: str) -> ChatMessage | None:
     role = next((r for r in ROLES if r in have), "moderator" if is_mod else "")
     return ChatMessage(user=user, text=text, is_mod=is_mod, id=tags.get("id", ""),
                        user_id=tags.get("user-id", ""), color=tags.get("color", ""), role=role,
-                       emotes=parse_emotes(tags.get("emotes", "")))
+                       emotes=parse_emotes(tags.get("emotes", "")),
+                       bits=_int(tags.get("bits")), first=tags.get("first-msg") == "1")
+
+
+def _int(v) -> int:
+    try:
+        return int(v or 0)
+    except ValueError:
+        return 0
+
+
+def parse_notice(line: str) -> dict | None:
+    """USERNOTICE: подписка, продление, подарочные подписки."""
+    tags, _prefix, command, _rest = _split(line)
+    if command != "USERNOTICE":
+        return None
+    return {"kind": tags.get("msg-id", ""),
+            "user": tags.get("display-name") or tags.get("login", ""),
+            "plan": tags.get("msg-param-sub-plan", ""),
+            "months": _int(tags.get("msg-param-cumulative-months")),
+            "recipient": tags.get("msg-param-recipient-display-name", ""),
+            "count": _int(tags.get("msg-param-mass-gift-count")),
+            "community": bool(tags.get("msg-param-community-gift-id"))}
 
 
 def parse_clear(line: str) -> dict | None:
@@ -80,7 +102,8 @@ def parse_clear(line: str) -> dict | None:
 
 async def run_chat(channel: str, on_message: Callable[[ChatMessage], None],
                    on_status: Callable[[bool], None] | None = None,
-                   on_clear: Callable[[dict], None] | None = None) -> None:
+                   on_clear: Callable[[dict], None] | None = None,
+                   on_notice: Callable[[dict], None] | None = None) -> None:
     channel = channel.lower().lstrip("#")
     backoff = 1
     status = on_status or (lambda ok: None)
@@ -108,6 +131,8 @@ async def run_chat(channel: str, on_message: Callable[[ChatMessage], None],
                             on_message(msg)
                         elif on_clear and (gone := parse_clear(line)):
                             on_clear(gone)
+                        elif on_notice and (note := parse_notice(line)):
+                            on_notice(note)
         except asyncio.CancelledError:
             raise
         except Exception as e:  # сеть, разрыв и т.п.

@@ -178,6 +178,8 @@ DEFAULTS: dict = {
     # ollama (локальная модель). Ключ хранится только здесь и в панель не отдаётся
     # алерты зрителей (вкладка «Алерты», clipper/alerts.py): [[alerts]]
     "alerts": [],
+    # чат-бот (вкладка «Бот», clipper/bot.py): команды, таймеры, ответы на события
+    "bot": {"enabled": False, "commands": [], "timers": [], "events": {}},
     "assistant": {"provider": "anthropic", "api_key": "", "model": "claude-opus-5-5",
                   "ollama_url": "http://127.0.0.1:11434", "ollama_model": ""},
 }
@@ -188,6 +190,14 @@ DEFAULTS["chat"].update({
     "crowd_clip_seconds": 10,
 })
 DEFAULTS["voice"]["marker_words"] = ["маркер", "метка", "метку"]
+
+
+def _bot_defaults() -> None:
+    from .bot import DEFAULT_COMMANDS, clean_bot
+    DEFAULTS["bot"] = clean_bot({"commands": DEFAULT_COMMANDS})
+
+
+_bot_defaults()
 
 
 def _merge(base: dict, override: dict) -> dict:
@@ -209,6 +219,8 @@ def load_config(path: str | Path = "config.toml") -> dict:
     with p.open("rb") as f:
         user = tomllib.load(f)
     cfg = _merge(DEFAULTS, user)
+    from .bot import clean_bot
+    cfg["bot"] = clean_bot(cfg["bot"])
     # старый ключ create_clips = true означал «и OBS, и Twitch»
     tw = user.get("twitch", {})
     if tw.get("create_clips") and "clip_target" not in tw:

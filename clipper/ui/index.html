@@ -205,6 +205,16 @@ main{max-width:min(100%, 72rem);margin:0 auto;padding:var(--gap) var(--gap) 6rem
 .sc-main .top{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
 .sc-main .top input{font-weight:600;max-width:18rem}
 .sc-main .trigs{min-height:2.2rem}
+.bot-reply{width:100%;min-height:4.2rem;resize:vertical}
+.vars{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem}
+.vars button{font-family:var(--font-mono);font-size:.78rem;padding:.12rem .5rem;border-radius:.4rem;border:1px solid var(--line);background:var(--bg);color:var(--accent2);cursor:pointer}
+.vars button:hover{border-color:var(--accent2)}
+.preview-line{margin-top:.8rem;padding:.6rem .8rem;border:1px solid var(--line);border-radius:.55rem;background:var(--bg);font-size:.9rem}
+.preview-line .k{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:.2rem}
+.ev-row{display:grid;grid-template-columns:auto minmax(8rem,13rem) minmax(0,1fr);gap:.4rem .8rem;align-items:center;padding:.6rem 0;border-top:1px solid var(--line)}
+.ev-row:first-of-type{border-top:0}
+.ev-row .name{font-weight:500}
+@container (max-width: 34rem){ .ev-row{grid-template-columns:auto 1fr} .ev-row > div:last-child{grid-column:1/-1} }
 .badge.warn{color:var(--warn-ink);border-color:var(--warn-line);background:var(--warn-bg)}
 @container (max-width: 30rem){ .field{grid-template-columns:1fr} }
 .field input[type=text],.field input[type=number],.field input[type=password],.field select,.field textarea,.tbl input,.tbl select,.inp{
@@ -870,7 +880,91 @@ const I18N = {en: {
 "Программа сама делает клип, когда в эфире что-то происходит":"The app clips on its own when something happens on stream",
 "Подключение к OBS и буфер повтора":"OBS connection and replay buffer",
 "Настройка программы обычными словами":"Set up the app in plain words",
-"Язык, данные, обновления и подключение помощника":"Language, data, updates and assistant connection"
+"Язык, данные, обновления и подключение помощника":"Language, data, updates and assistant connection",
+"(пустой ответ)":"(empty reply)",
+"Битсы":"Bits",
+"Бот":"Bot",
+"Бот включён":"Bot on",
+"Бот сохранён":"Bot saved",
+"Включена":"Enabled",
+"Всего: {n}, включено: {k}":"Total: {n}, enabled: {k}",
+"Действие Stream Butler":"Stream Butler action",
+"Для фоллоу и {followage} войдите в Twitch заново: программе нужно новое разрешение.":"For follows and {followage}, sign in to Twitch again: the app needs a new permission.",
+"Добавить команду":"Add command",
+"Добавить таймер":"Add timer",
+"Доступ":"Access",
+"Другие слова, которые запускают ту же команду.":"Other words that run the same command.",
+"Каждая строка — отдельное сообщение, они идут по очереди. Можно переменные, например {uptime}.":"Each line is a separate message, posted in turn. Variables work too, e.g. {uptime}.",
+"Каждые":"Every",
+"Команд пока нет.":"No commands yet.",
+"Команда":"Command",
+"Кроме ответа команда может запустить эффект камеры, алерт, озвучку, сцену, клип или маркер.":"Besides replying, a command can run a camera effect, an alert, TTS, a scene, a clip or a marker.",
+"Кто может":"Who can use",
+"Нажмите «Проверить»: ответ появится здесь, в чат он не уйдёт.":"Press “Test”: the reply shows up here and is not sent to chat.",
+"Нужен вход в Twitch: без него бот не сможет писать в чат.":"Sign in to Twitch: without it the bot can't post in chat.",
+"Ответы на события":"Event replies",
+"Первое сообщение в чате":"First chat message",
+"Переменные":"Variables",
+"Подарочные подписки":"Gift subs",
+"Подписывайтесь на телеграм: t.me/…":"Follow us on Telegram: t.me/…",
+"Предпросмотр":"Preview",
+"Псевдонимы":"Aliases",
+"Рейды настраиваются во вкладке «Twitch».":"Raids are set up on the Twitch tab.",
+"Сбросить счётчик":"Reset counter",
+"Стримеру кулдауны не мешают.":"Cooldowns don't apply to the streamer.",
+"Счётчик":"Counter",
+"Таймеров пока нет.":"No timers yet.",
+"Таймеры":"Timers",
+"Текст":"Text",
+"Только в эфире":"Only while live",
+"Только ответ в чат":"Chat reply only",
+"Удалить команду {n}?":"Delete command {n}?",
+"Шаут-аут (ник после команды)":"Shoutout (name after the command)",
+"в эфире":"live",
+"ваш канал":"your channel",
+"время у вас":"your local time",
+"голос; пусто — голос зрителя":"voice; empty — viewer's voice",
+"ещё…":"more…",
+"игра":"game",
+"мин, если в чате не меньше":"min, if chat has at least",
+"название стрима":"stream title",
+"нет ответа":"no reply",
+"от":"from",
+"после команды, напр. @ник":"after the command, e.g. @name",
+"пусто — без ответа":"empty — no reply",
+"сколько зритель фоллоуит канал":"how long the viewer has followed",
+"сколько идёт эфир":"how long the stream has been live",
+"случайное число 1–100, или {random:1-6}":"random number 1–100, or {random:1-6}",
+"сообщений":"messages",
+"сообщения в чат по расписанию":"scheduled chat messages",
+"сцена OBS; пусто — из сообщения":"OBS scene; empty — from the message",
+"счётчик смертей":"death counter",
+"счётчик: +1 при каждом вызове":"counter: +1 on every use",
+"только в эфире":"only while live",
+"Фоллоу":"Follow",
+"Подписка":"Subscription",
+"Продление подписки":"Resub",
+"кто написал":"who wrote",
+"первое слово после команды (или сам зритель)":"first word after the command (or the viewer)",
+"всё после команды":"everything after the command",
+"Отвечает в чате от имени вашего аккаунта Twitch":"Replies in chat from your Twitch account",
+"Бот пишет от этого аккаунта.":"The bot posts from this account.",
+"Бот-аккаунт подключён: {n}":"Bot account connected: {n}",
+"Вход бот-аккаунта":"Bot account sign-in",
+"Если страница открылась под вашим основным аккаунтом, код подтвердит не того. Тогда выйдите из Twitch в этом окне или используйте приватное.":"If the page opened under your main account, the code will link the wrong one. Sign out of Twitch in that window or use a private one.",
+"Мой аккаунт":"My account",
+"От чьего имени пишет бот":"Which account the bot posts from",
+"Отдельный бот-аккаунт":"Separate bot account",
+"Отключить":"Disconnect",
+"Отключить бот-аккаунт {n}? Бот замолчит, пока вы не подключите аккаунт снова.":"Disconnect bot account {n}? The bot stays silent until you connect an account again.",
+"Откройте {link} в приватном окне браузера, войдите бот-аккаунтом и подтвердите код:":"Open {link} in a private browser window, sign in as the bot account and confirm the code:",
+"Подключить бот-аккаунт":"Connect bot account",
+"Сделайте бота модератором, написав в чате {cmd}: тогда на него не действуют медленный режим и другие ограничения чата.":"Make the bot a moderator by typing {cmd} in chat, so slow mode and other chat limits don't apply to it.",
+"Сменить аккаунт":"Change account",
+"Создайте на Twitch отдельный аккаунт для бота (например, {n}) и подключите его здесь. Пока он не подключён, бот молчит.":"Create a separate Twitch account for the bot (e.g. {n}) and connect it here. Until then the bot stays silent.",
+"Сообщения бота идут от вашего аккаунта {n}.":"Bot messages are posted from your account {n}.",
+"Сообщения бота идут от вашего аккаунта.":"Bot messages are posted from your account.",
+"Это ваш основной аккаунт. Для отдельного бота войдите другим аккаунтом.":"This is your main account. Sign in with a different account for a separate bot."
 }};
 
 "use strict";
@@ -930,7 +1024,7 @@ async function act(kind, extra={}){
 // ---------- вкладки и схема настроек ----------
 const TABS = [
   ["dash","Пульт"], ["voice","Голос"], ["scenes","Сцены"], ["cmds","Команды"],
-  ["twitch","Twitch"], ["chat","Чат"], ["rewards","Награды"], ["alerts","Алерты"], ["auto","Авто-клипы"], ["obs","OBS"],
+  ["twitch","Twitch"], ["chat","Чат"], ["bot","Бот"], ["rewards","Награды"], ["alerts","Алерты"], ["auto","Авто-клипы"], ["obs","OBS"],
   ["ai","Помощник"], ["app","Приложение"],
 ];
 // линейные иконки (24×24, обводка currentColor)
@@ -981,6 +1075,7 @@ const ICONS = {
   copy:"M9 9h13v13H9zM5 15H2V2h13v3",
   speak:"M11 5 6 9H2v6h4l5 4zM19 12h3M17 6l2-2M17 18l2 2",
   cpu:"M4 4h16v16H4zM9 9h6v6H9zM9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3",
+  bot:"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM8 10h.01M12 10h.01M16 10h.01",
 };
 // иконки карточек по заголовку (ключ — русский текст до перевода)
 const CARD_ICONS = {
@@ -1008,6 +1103,7 @@ const PAGE_SUB = {
   cmds:"Что делает программа, когда вы говорите слово-команду",
   twitch:"Аккаунт, клипы, маркеры и рейды",
   chat:"Команды зрителей в чате и чат на экране OBS",
+  bot:"Отвечает в чате от имени вашего аккаунта Twitch",
   auto:"Программа сама делает клип, когда в эфире что-то происходит",
   obs:"Подключение к OBS и буфер повтора",
   ai:"Настройка программы обычными словами",
@@ -1949,6 +2045,222 @@ function scenesTab(keep){
   renderVocab(); scVocabBadges();
 }
 
+// ---------- чат-бот ----------
+const BOT_EVENTS = [["follow","Фоллоу","{user}"],["sub","Подписка","{user} {tier}"],["resub","Продление подписки","{user} {months} {tier}"],
+  ["gift","Подарочные подписки","{user} {count} {recipient}"],["bits","Битсы","{user} {bits}"],["first","Первое сообщение в чате","{user}"]];
+const BOT_VARS = [["user","кто написал"],["target","первое слово после команды (или сам зритель)"],["args","всё после команды"],
+  ["count","счётчик: +1 при каждом вызове"],["uptime","сколько идёт эфир"],["game","игра"],["title","название стрима"],
+  ["followage","сколько зритель фоллоуит канал"],["time","время у вас"],["deaths","счётчик смертей"],["channel","ваш канал"],["random","случайное число 1–100, или {random:1-6}"]];
+const botOpen = new WeakSet(), botPrev = new WeakMap(), botArgs = new WeakMap();
+const botActions = () => [["", t("Только ответ в чат")], ["shoutout", t("Шаут-аут (ник после команды)")],
+  ...actions().filter(([k]) => k.startsWith("cam_") || ["alert", "tts", "scene", "clip", "marker"].includes(k))];
+function botState(msg){ const el = $("#bot_state"); if (!el) return; el.textContent = msg; $("#bot_bar").hidden = false; }
+function botCmdCard(c, i){
+  const B = S.botEdit, open = botOpen.has(c), on = c.enabled !== false;
+  const ACT = botActions(), actName = (ACT.find(([k]) => k === (c.action || "")) || [, ""])[1];
+  const who = (AL_WHO.find(([k]) => k === c.who) || [, ""])[1];
+  const cnt = /\{count\}/.test(c.reply || "") ? `<span class="badge acc" title="${t("Счётчик")}">${(S.botInfo.counters || {})[c.id] || 0}</span>` : "";
+  const sw = `<label class="switch" title="${t("Включена")}"><input type="checkbox" data-b="${i}" data-k="enabled" ${on ? "checked" : ""}><span></span></label>`;
+  const fold = `<button class="fold" data-bfold="${i}" aria-expanded="${open}" title="${open ? t("Свернуть") : t("Развернуть")}">${ic("chev")}</button>`;
+  const head = `<div class="item-head">${fold}${sw}
+      <span class="badge acc mono">${esc(c.name || "!")}</span>${(c.aliases || []).slice(0, 3).map(a => `<span class="hint mono">${esc(a)}</span>`).join("")}
+      <span class="sum" data-bfold="${i}"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:28rem">${esc(c.reply || (c.action ? actName : t("нет ответа")))}</span></span>
+      ${cnt}${c.action ? `<span class="badge">${esc(actName)}</span>` : ""}<span class="badge">${esc(t(who))}</span>
+      <span class="badge">${esc(c.cooldown ?? 10)} ${t("с")}</span>${c.live_only ? `<span class="badge">${t("в эфире")}</span>` : ""}</div>`;
+  if (!open) return `<div class="item ${on ? "" : "off"}" data-i="${i}">${head}</div>`;
+  const f = (label, html, help = "") => `<div class="field"><label>${label}</label><div>${html}</div>${help ? `<div class="help">${help}</div>` : ""}</div>`;
+  const num = (k, v) => `<input type="number" class="inp" style="width:5.5rem" min="0" max="3600" data-b="${i}" data-k="${k}" value="${esc(v)}">`;
+  const tgt = {alert: [t("название алерта"), "dl_alerts"], scene: [t("сцена OBS; пусто — из сообщения"), "dl_scene"], tts: [t("голос; пусто — голос зрителя"), "dl_tts"]}[c.action];
+  return `<div class="item ${on ? "" : "off"}" data-i="${i}">${head}<div class="item-body">
+    <div class="sec">${t("Команда")}</div>
+    ${f(t("Команда"), `<input type="text" data-b="${i}" data-k="name" value="${esc(c.name)}" placeholder="!дс">`)}
+    ${f(t("Псевдонимы"), `<div class="trigs" data-baliases="${i}"></div>`, t("Другие слова, которые запускают ту же команду."))}
+    <div class="sec">${t("Ответ в чат")}</div>
+    ${f(t("Текст"), `<textarea class="inp bot-reply" data-b="${i}" data-k="reply" placeholder="${t("пусто — без ответа")}">${esc(c.reply || "")}</textarea>
+       <div class="vars">${BOT_VARS.map(([v, h]) => `<button type="button" data-bvar="${i}" data-v="{${v}}" title="${esc(t(h))}">{${v}}</button>`).join("")}</div>`)}
+    <div class="sec">${t("Доступ")}</div>
+    ${f(t("Кто может"), `<div class="row"><select class="inp" style="width:auto;flex:1;min-width:9rem" data-b="${i}" data-k="who">${AL_WHO.map(([k, n]) =>
+        `<option value="${k}" ${k === c.who ? "selected" : ""}>${esc(t(n))}</option>`).join("")}</select>
+       <span class="hint">${t("Кулдаун, с")}</span>${num("cooldown", c.cooldown ?? 10)}
+       <span class="hint">${t("на зрителя, с")}</span>${num("user_cooldown", c.user_cooldown ?? 0)}</div>`, t("Стримеру кулдауны не мешают."))}
+    ${f(t("Только в эфире"), `<label class="switch"><input type="checkbox" data-b="${i}" data-k="live_only" ${c.live_only ? "checked" : ""}><span></span></label>`)}
+    <div class="sec">${t("Действие Stream Butler")}</div>
+    ${f(t("Действие"), `<select data-b="${i}" data-k="action">${ACT.map(([k, n]) => `<option value="${k}" ${k === (c.action || "") ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`,
+       t("Кроме ответа команда может запустить эффект камеры, алерт, озвучку, сцену, клип или маркер."))}
+    ${tgt ? f(t("Цель"), `<input type="text" data-b="${i}" data-k="target" list="${tgt[1]}" value="${esc(c.target || "")}" placeholder="${esc(tgt[0])}">`) : ""}
+    <div class="preview-line"><span class="k">${t("Предпросмотр")}</span><span data-bprev="${i}">${esc(botPrev.get(c) ?? t("Нажмите «Проверить»: ответ появится здесь, в чат он не уйдёт."))}</span></div>
+    <div class="item-foot"><input type="text" class="inp" style="max-width:12rem" data-bargs="${i}" value="${esc(botArgs.get(c) || "")}" placeholder="${t("после команды, напр. @ник")}">
+      <button class="btn small" data-bprevbtn="${i}">${ic("play")}${t("Проверить")}</button>
+      ${cnt ? `<button class="btn small" data-bcount="${i}">${t("Сбросить счётчик")}</button>` : ""}<span class="grow"></span>
+      <button class="btn small link-danger" data-bdel="${i}">${ic("trash")}${t("Удалить")}</button></div>
+  </div></div>`;
+}
+function botTimerCard(tm, i){
+  const on = tm.enabled !== false;
+  return `<div class="item ${on ? "" : "off"}" data-t="${i}"><div class="item-head">
+      <label class="switch" title="${t("Включён")}"><input type="checkbox" data-tm="${i}" data-k="enabled" ${on ? "checked" : ""}><span></span></label>
+      <span class="name">${ic("clock")} ${t("Каждые")}</span><input type="number" class="inp" style="width:4.5rem" min="1" max="240" data-tm="${i}" data-k="minutes" value="${esc(tm.minutes)}">
+      <span class="hint">${t("мин, если в чате не меньше")}</span><input type="number" class="inp" style="width:4.5rem" min="0" max="100" data-tm="${i}" data-k="min_messages" value="${esc(tm.min_messages)}">
+      <span class="hint">${t("сообщений")}</span><span class="grow"></span>
+      <label class="row hint" style="gap:.4rem">${t("только в эфире")}<label class="switch"><input type="checkbox" data-tm="${i}" data-k="live_only" ${tm.live_only ? "checked" : ""}><span></span></label></label>
+      <button class="btn small icon danger" data-tmdel="${i}" title="${t("Удалить")}" aria-label="${t("Удалить")}">${ic("trash")}</button></div>
+    <div class="item-body"><textarea class="inp bot-reply" style="margin-top:.7rem" data-tm="${i}" data-k="messages" placeholder="${t("Подписывайтесь на телеграм: t.me/…")}">${esc((tm.messages || []).join("\n"))}</textarea>
+      <div class="help">${t("Каждая строка — отдельное сообщение, они идут по очереди. Можно переменные, например {uptime}.")}</div></div></div>`;
+}
+function botAccountCard(){
+  const info = S.botInfo, B = S.botEdit, a = S.botAuth, own = B.account !== "bot";
+  const radio = (v, label) => `<label><input type="radio" name="bot_acc" value="${v}" ${(B.account || "own") === v ? "checked" : ""}><span>${label}</span></label>`;
+  let body = "";
+  if (own) body = `<div class="hint">${info.login ? t("Сообщения бота идут от вашего аккаунта {n}.", {n: `<b>${esc(info.login)}</b>`}) : t("Сообщения бота идут от вашего аккаунта.")}</div>`;
+  else if (a && a.code) body = `<div class="banner info"><b>${t("Вход бот-аккаунта")}</b>
+      ${t("Откройте {link} в приватном окне браузера, войдите бот-аккаунтом и подтвердите код:", {link: `<a href="${esc(a.uri)}" target="_blank">${esc(a.uri)}</a>`})}
+      <div class="code" style="margin:.55rem 0">${esc(a.code)}</div>
+      <div class="hint">${t("Если страница открылась под вашим основным аккаунтом, код подтвердит не того. Тогда выйдите из Twitch в этом окне или используйте приватное.")}</div></div>`;
+  else if (info.bot_login) body = `<div class="row" style="gap:.6rem;flex-wrap:wrap"><span class="badge ok"><i></i>${esc(info.bot_login)}</span>
+      <span class="hint grow">${t("Бот пишет от этого аккаунта.")}</span>
+      <button class="btn small" id="bot_relogin">${t("Сменить аккаунт")}</button><button class="btn small link-danger" id="bot_logout">${t("Отключить")}</button></div>
+      ${info.bot_login.toLowerCase() === (info.login || "").toLowerCase() ? `<div class="warn" style="margin-top:.6rem">${t("Это ваш основной аккаунт. Для отдельного бота войдите другим аккаунтом.")}</div>` : ""}
+      <div class="hint" style="margin-top:.5rem">${t("Сделайте бота модератором, написав в чате {cmd}: тогда на него не действуют медленный режим и другие ограничения чата.", {cmd: `<span class="mono">/mod ${esc(info.bot_login)}</span>`})}</div>`;
+  else body = `${a && a.error ? `<div class="warn">${t("Вход не удался")}: ${esc(a.error)}</div>` : info.bot_error ? `<div class="warn">${esc(info.bot_error)}</div>` : ""}
+      <div class="row" style="gap:.6rem;flex-wrap:wrap"><span class="hint grow">${t("Создайте на Twitch отдельный аккаунт для бота (например, {n}) и подключите его здесь. Пока он не подключён, бот молчит.", {n: `<span class="mono">${esc((info.login || "channel") + "_bot")}</span>`})}</span>
+      <button class="btn small primary" id="bot_login" ${a && a.waiting ? "disabled" : ""}>${t("Подключить бот-аккаунт")}</button></div>`;
+  return `<div class="card"><div class="card-head"><h3>${ic("twitch")}${t("От чьего имени пишет бот")}</h3></div>
+    <div class="seg" role="radiogroup" style="margin-bottom:.8rem">${radio("own", t("Мой аккаунт"))}${radio("bot", t("Отдельный бот-аккаунт"))}</div>${body}</div>`;
+}
+function bindBotAccount(changed){
+  $("#main").querySelectorAll('input[name="bot_acc"]').forEach(r => r.onchange = () => { S.botEdit.account = r.value; changed(); botTab(); });
+  const login = async () => { S.botAuth = {waiting: true}; botTab();
+    try { await api("/api/bot/login", {}); } catch(e){ S.botAuth = {error: e.message}; botTab(); } };
+  if ($("#bot_login")) $("#bot_login").onclick = login;
+  if ($("#bot_relogin")) $("#bot_relogin").onclick = login;
+  if ($("#bot_logout")) $("#bot_logout").onclick = async () => {
+    if (!confirm(t("Отключить бот-аккаунт {n}? Бот замолчит, пока вы не подключите аккаунт снова.", {n: S.botInfo.bot_login}))) return;
+    try { await api("/api/bot/logout", {}); S.botInfo.bot_login = ""; botTab(); } catch(e){ toast(t("Не получилось: ") + e.message); }
+  };
+}
+async function botReload(){
+  try { const x = await api("/api/bot"); Object.assign(S.botInfo, {bot_login: x.bot_login, bot_error: x.bot_error}); } catch(e){}
+  if (S.tab === "bot") botTab();
+}
+function botTab(){
+  if (!S.botInfo) {
+    if (!botTab.loading) { botTab.loading = true;
+      api("/api/bot").then(x => { S.botInfo = x; S.botEdit = clone(x.bot); if (S.tab === "bot") botTab(); })
+        .catch(e => toast(t("Не получилось: ") + e.message)).finally(() => botTab.loading = false); }
+    $("#main").innerHTML = `<div class="empty">${t("Загрузка…")}</div>`; return;
+  }
+  if (!S.ttsInfo && !botTab.tts) { botTab.tts = true;
+    api("/api/tts").then(i => { S.ttsInfo = i; }).catch(() => {}); }
+  const info = S.botInfo, B = S.botEdit ||= clone(info.bot), tw = S.status.twitch || {};
+  const anyOpen = B.commands.some(c => botOpen.has(c));
+  $("#main").innerHTML = datalists() + `
+    <datalist id="dl_alerts">${(S.cfg.alerts || []).map(a => `<option value="${esc(a.name)}">`).join("")}</datalist>
+    <datalist id="dl_tts">${((S.ttsInfo || {}).settings?.presets || []).map(p => `<option value="${esc(p.name)}">`).join("")}</datalist>
+    ${pageHead("bot", `${info.login ? `<span class="badge"><i></i>${esc(info.login)}</span>` : ""}
+      <label class="row" style="gap:.5rem;font-weight:600">${t("Бот включён")}<label class="switch"><input type="checkbox" id="bot_on" ${B.enabled ? "checked" : ""}><span></span></label></label>`)}
+    ${!tw.ok ? `<div class="warn">${t("Нужен вход в Twitch: без него бот не сможет писать в чат.")}</div>` : ""}
+    ${botAccountCard()}
+    <div class="card"><div class="card-head"><h3>${ic("cmds")}${t("Команды")}</h3><span class="meta">${t("Всего: {n}, включено: {k}", {n: B.commands.length, k: B.commands.filter(c => c.enabled !== false).length})}</span>
+        ${B.commands.length ? `<button class="btn small" id="bot_foldall">${anyOpen ? ic("fold") + t("Свернуть все") : ic("unfold") + t("Развернуть все")}</button>` : ""}
+        <button class="btn small primary" id="bot_add">${ic("plus")}${t("Добавить команду")}</button></div>
+      <div id="bot_cmds">${B.commands.map(botCmdCard).join("") || `<div class="empty">${t("Команд пока нет.")}</div>`}</div></div>
+    <div class="card"><div class="card-head"><h3>${ic("clock")}${t("Таймеры")}</h3><span class="meta">${t("сообщения в чат по расписанию")}</span>
+        <button class="btn small" id="bot_tmadd">${ic("plus")}${t("Добавить таймер")}</button></div>
+      <div id="bot_timers">${B.timers.map(botTimerCard).join("") || `<div class="empty">${t("Таймеров пока нет.")}</div>`}</div></div>
+    <div class="card"><div class="card-head"><h3>${ic("events")}${t("Ответы на события")}</h3></div>
+      ${!info.follow_scope && tw.ok ? `<div class="warn" style="display:flex;gap:.7rem;align-items:center;flex-wrap:wrap"><span class="grow">${t("Для фоллоу и {followage} войдите в Twitch заново: программе нужно новое разрешение.")}</span>
+        <button class="btn small" data-login>${t("Войти заново")}</button></div>` : ""}
+      ${BOT_EVENTS.map(([k, n, vars]) => { const e = B.events[k] || {};
+        return `<div class="ev-row"><label class="switch"><input type="checkbox" data-ev="${k}" data-k="enabled" ${e.enabled ? "checked" : ""}><span></span></label>
+          <span class="name">${esc(t(n))}${k === "bits" ? `<div class="row hint" style="gap:.3rem;margin-top:.25rem">${t("от")} <input type="number" class="inp" style="width:5.5rem" min="1" data-ev="bits" data-k="min" value="${esc(e.min ?? 1)}"></div>` : ""}</span>
+          <div><input type="text" class="inp" style="width:100%" data-ev="${k}" data-k="message" value="${esc(e.message || "")}"><div class="help mono">${esc(vars)}</div></div></div>`; }).join("")}
+      <div class="hint" style="margin-top:.6rem">${t("Рейды настраиваются во вкладке «Twitch».")}</div></div>
+    <div class="card"><div class="card-head"><h3>${ic("file")}${t("Переменные")}</h3></div>
+      ${BOT_VARS.map(([v, h]) => `<div class="row" style="padding:.25rem 0"><span class="badge acc mono">{${v}}</span><span class="hint">${esc(t(h))}</span></div>`).join("")}</div>
+    <div class="tabbar" id="bot_bar" hidden><span class="grow" id="bot_state"></span>
+      <button class="btn small" id="bot_revert">${t("Отменить")}</button>
+      <button class="btn small primary" id="bot_save">${t("Сохранить")}</button></div>`;
+  bindAuth();
+  const changed = () => botState(t("Есть несохранённые изменения"));
+  const redraw = i => {
+    const el = $(`#bot_cmds .item[data-i="${i}"]`); if (!el) return;
+    const tmp = document.createElement("div"); tmp.innerHTML = botCmdCard(B.commands[i], i);
+    el.replaceWith(tmp.firstElementChild); bindCmd($(`#bot_cmds .item[data-i="${i}"]`));
+  };
+  const bindCmd = root => {
+    root.querySelectorAll("[data-b]").forEach(el => el.addEventListener(el.tagName === "SELECT" || el.type === "checkbox" ? "change" : "input", () => {
+      const i = +el.dataset.b, c = B.commands[i], k = el.dataset.k;
+      c[k] = el.type === "checkbox" ? el.checked : el.type === "number" ? +el.value : el.value; changed();
+      if (k === "action" || k === "enabled") redraw(i);
+    }));
+    root.querySelectorAll("[data-baliases]").forEach(box => { const c = B.commands[+box.dataset.baliases];
+      chipEditor(box, {list: () => c.aliases ||= [], label: t("Псевдонимы"), placeholder: n => n ? t("ещё…") : "!discord",
+        add: v => { let ok = false; for (const raw of v.split(",")) { let w = raw.trim().split(/\s+/)[0]?.toLowerCase().replace(/^!*/, "");
+          if (w) { w = "!" + w; if (w !== c.name && !c.aliases.includes(w)) { c.aliases.push(w); ok = true; } } } return ok; },
+        changed}); });
+    root.querySelectorAll("[data-bvar]").forEach(b => b.onclick = () => {
+      const i = +b.dataset.bvar, ta = $(`textarea[data-b="${i}"][data-k="reply"]`), v = b.dataset.v;
+      const a = ta.selectionStart ?? ta.value.length, z = ta.selectionEnd ?? a;
+      ta.value = ta.value.slice(0, a) + v + ta.value.slice(z); ta.focus(); ta.selectionStart = ta.selectionEnd = a + v.length;
+      B.commands[i].reply = ta.value; changed();
+    });
+    root.querySelectorAll("[data-bfold]").forEach(b => b.onclick = () => {
+      const c = B.commands[+b.dataset.bfold]; botOpen.has(c) ? botOpen.delete(c) : botOpen.add(c); redraw(+b.dataset.bfold);
+    });
+    root.querySelectorAll("[data-bprevbtn]").forEach(b => b.onclick = async () => {
+      const i = +b.dataset.bprevbtn;
+      const c = B.commands[i], args = $(`[data-bargs="${i}"]`).value; botArgs.set(c, args);
+      try { const r = await api("/api/bot/preview", {command: c, args}); botPrev.set(c, r.text || t("(пустой ответ)")); }
+      catch(e){ botPrev.set(c, t("Не получилось: ") + e.message); }
+      const el = $(`[data-bprev="${i}"]`); if (el) el.textContent = botPrev.get(c);
+    });
+    root.querySelectorAll("[data-bcount]").forEach(b => b.onclick = async () => {
+      const c = B.commands[+b.dataset.bcount];
+      try { await api("/api/bot/counter", {id: c.id, value: 0}); (S.botInfo.counters ||= {})[c.id] = 0; redraw(+b.dataset.bcount); }
+      catch(e){ toast(t("Не получилось: ") + e.message); }
+    });
+    root.querySelectorAll("[data-bdel]").forEach(b => b.onclick = () => {
+      const c = B.commands[+b.dataset.bdel];
+      if (!confirm(t("Удалить команду {n}?", {n: c.name}))) return;
+      B.commands.splice(+b.dataset.bdel, 1); botTab(); changed();
+    });
+  };
+  bindCmd($("#bot_cmds"));
+  bindBotAccount(changed);
+  $("#bot_on").onchange = e => { B.enabled = e.target.checked; changed(); };
+  $("#bot_add").onclick = () => {
+    const c = {name: "!", aliases: [], reply: "", action: "", target: "", who: "all", cooldown: 10, user_cooldown: 0, live_only: false, enabled: true};
+    B.commands.push(c); botOpen.add(c); botTab(); changed();
+    const el = $(`#bot_cmds .item[data-i="${B.commands.length - 1}"] input[data-k="name"]`); el?.focus(); el?.scrollIntoView({block: "nearest"});
+  };
+  if ($("#bot_foldall")) $("#bot_foldall").onclick = () => {
+    const open = !B.commands.some(c => botOpen.has(c)); B.commands.forEach(c => open ? botOpen.add(c) : botOpen.delete(c)); botTab();
+  };
+  $("#main").querySelectorAll("[data-tm]").forEach(el => el.addEventListener(el.type === "checkbox" ? "change" : "input", () => {
+    const tm = B.timers[+el.dataset.tm], k = el.dataset.k;
+    tm[k] = el.type === "checkbox" ? el.checked : el.type === "number" ? +el.value : k === "messages" ? el.value.split("\n") : el.value; changed();
+    if (k === "enabled") el.closest(".item").classList.toggle("off", !el.checked);
+  }));
+  $("#main").querySelectorAll("[data-tmdel]").forEach(b => b.onclick = () => { B.timers.splice(+b.dataset.tmdel, 1); botTab(); changed(); });
+  $("#bot_tmadd").onclick = () => { B.timers.push({enabled: true, messages: [], minutes: 15, min_messages: 5, live_only: true}); botTab(); changed();
+    $("#bot_timers").lastElementChild?.querySelector("textarea")?.focus(); };
+  $("#main").querySelectorAll("[data-ev]").forEach(el => el.addEventListener(el.type === "checkbox" ? "change" : "input", () => {
+    const e = B.events[el.dataset.ev] ||= {}, k = el.dataset.k;
+    e[k] = el.type === "checkbox" ? el.checked : el.type === "number" ? +el.value : el.value; changed();
+  }));
+  $("#bot_revert").onclick = () => { S.botEdit = clone(S.botInfo.bot); botTab(); };
+  $("#bot_save").onclick = async () => {
+    try { const r = await api("/api/bot/save", {bot: B});
+      S.botInfo.bot = r.bot; S.botEdit = clone(r.bot);
+      // развёрнутые карточки и предпросмотр остаются на месте
+      B.commands.forEach((c, i) => { const n = S.botEdit.commands[i]; if (!n) return;
+        if (botOpen.has(c)) botOpen.add(n); if (botPrev.has(c)) botPrev.set(n, botPrev.get(c)); if (botArgs.has(c)) botArgs.set(n, botArgs.get(c)); });
+      botTab(); toast(t("Бот сохранён"));
+    } catch(e){ botState(t("Не получилось: ") + e.message); }
+  };
+  decorateCards();
+}
+
 // ---------- награды ----------
 // какие награды развёрнуты (на время сеанса панели)
 const rwOpen = new WeakSet();
@@ -2845,12 +3157,13 @@ function render(){
   else if (S.tab === "rewards") rewardsTab();
   else if (S.tab === "alerts") alertsTab();
   else if (S.tab === "ai") aiTab();
+  else if (S.tab === "bot") botTab();
   else settingsTab(S.tab);
 }
 async function loadConfig(){ S.orig = await api("/api/config"); S.cfg = clone(S.orig); }
 async function loadMeta(){
   try { S.meta = await api("/api/meta");
-    if (S.tab !== "dash" && S.tab !== "app" && !document.activeElement?.matches("input,select")) render(); } catch(e){}
+    if (S.tab !== "dash" && S.tab !== "app" && !document.activeElement?.matches("input,select,textarea")) render(); } catch(e){}
 }
 
 // ---------- связь ----------
@@ -2891,6 +3204,10 @@ function connect(){
       S.auth = m.done ? null : m; if (m.done) toast(t("Вход в Twitch выполнен"));
       if (S.tab === "dash" || S.tab === "twitch") render();
       if (W.on && WSTEPS[W.step] === "twitch") wizRender();
+    } else if (m.type === "botauth") {
+      S.botAuth = m.done ? null : m;
+      if (m.done) { toast(t("Бот-аккаунт подключён: {n}", {n: m.login || "?"})); botReload(); }
+      else if (S.tab === "bot") botTab();
     } else if (m.type === "chat") {
       S.chat.push(m); if (S.chat.length > 100) S.chat.shift(); renderChat();
     } else if (m.type === "chat_clear") {

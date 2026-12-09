@@ -14,7 +14,18 @@ SCOPES = ("channel:manage:broadcast clips:edit user:write:chat "
           # награды за баллы канала и шаут-аут при рейде
           "channel:read:redemptions moderator:manage:shoutouts "
           # создание наград (эффекты камеры) из панели
-          "channel:manage:redemptions")
+          "channel:manage:redemptions "
+          # чат-бот: фоллоу и !followage (без него остальное работает)
+          "moderator:read:followers")
+# без этих прав программа не требует повторного входа, просто часть функций молчит
+OPTIONAL_SCOPES = {"moderator:read:followers"}
+# отдельный аккаунт для чат-бота: ему нужно только писать в чат
+BOT_SCOPES = "user:write:chat"
+
+
+def bot_token_file(token_file: str) -> str:
+    """Где лежит токен бот-аккаунта: рядом с основным."""
+    return str(Path(token_file).with_name("twitch_bot_tokens.json"))
 ID_URL = "https://id.twitch.tv/oauth2"
 HELIX = "https://api.twitch.tv/helix"
 
@@ -38,10 +49,11 @@ class TwitchAuth:
     def access_token(self) -> str | None:
         return self.tokens.get("access_token")
 
-    async def device_login(self, http: httpx.AsyncClient, on_code=None) -> None:
+    async def device_login(self, http: httpx.AsyncClient, on_code=None, scopes: str = SCOPES,
+                           open_browser: bool = True) -> None:
         """on_code(uri, code): показать код в панели вместо консоли."""
         r = await http.post(f"{ID_URL}/device",
-                            data={"client_id": self.client_id, "scopes": SCOPES})
+                            data={"client_id": self.client_id, "scopes": scopes})
         if r.status_code != 200:
             raise TwitchError(f"Не удалось начать вход: {r.text}")
         d = r.json()
@@ -50,14 +62,14 @@ class TwitchAuth:
         if on_code:
             on_code(d["verification_uri"], d["user_code"])
         from .osutil import open_url
-        if not open_url(d["verification_uri"]):
+        if open_browser and not open_url(d["verification_uri"]):
             print("Браузер не открылся сам: открой ссылку выше вручную.")
         interval = d.get("interval", 5)
         deadline = time.time() + d.get("expires_in", 1800)
         while time.time() < deadline:
             await asyncio.sleep(interval)
             r = await http.post(f"{ID_URL}/token", data={
-                "client_id": self.client_id, "scopes": SCOPES,
+                "client_id": self.client_id, "scopes": scopes,
                 "device_code": d["device_code"],
                 "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
             })
@@ -94,31 +106,34 @@ class TwitchAuth:
 
 
 class TwitchAPI:
-    def __init__(self, client_id: str, token_file: str):
+    def __init__(self, client_id: str, token_file: str, scopes: str = SCOPES):
         self.client_id = client_id
+        self.need_scopes = scopes
         self.auth = TwitchAuth(client_id, token_file)
         self.http = httpx.AsyncClient(timeout=10)
         self.user_id: str | None = None
         self.login: str | None = None
         self._started_at: datetime | None = None
         self._started_checked = 0.0
+        self.scopes: set[str] = set()
 
     async def start(self, interactive: bool = True) -> None:
         info = await self.auth.validate(self.http)
         if not info and await self.auth.refresh(self.http):
             info = await self.auth.validate(self.http)
-        missing = set(SCOPES.split()) - set(info.get("scopes", [])) if info else set()
+        missing = set(self.need_scopes.split()) - OPTIONAL_SCOPES - set(info.get("scopes", [])) if info else set()
         if missing:
             # программа обновилась и просит новые права (например, писать в чат)
             print(f"[twitch] у токена нет прав: {', '.join(sorted(missing))}. Нужен повторный вход.")
         if not info or missing:
             if not interactive:
                 raise TwitchError("Нет входа в Twitch. Запусти: python -m clipper --auth")
-            await self.auth.device_login(self.http)
+            await self.auth.device_login(self.http, scopes=self.need_scopes)
             info = await self.auth.validate(self.http)
         if not info:
             raise TwitchError("Токен Twitch недействителен")
         self.user_id, self.login = info["user_id"], info["login"]
+        self.scopes = set(info.get("scopes") or [])
         print(f"[twitch] вход как {self.login}")
 
     async def close(self) -> None:
@@ -215,10 +230,11 @@ class TwitchAPI:
             return False
         return True
 
-    async def send_chat(self, message: str) -> bool:
-        """Сообщение в чат своего канала от своего имени (Helix Send Chat Message)."""
+    async def send_chat(self, message: str, broadcaster_id: str | None = None) -> bool:
+        """Сообщение в чат от имени этого аккаунта (Helix Send Chat Message).
+        broadcaster_id: в чей канал; по умолчанию в свой."""
         r = await self._req("POST", "/chat/messages", json={
-            "broadcaster_id": self.user_id, "sender_id": self.user_id,
+            "broadcaster_id": broadcaster_id or self.user_id, "sender_id": self.user_id,
             "message": message[:500]})
         if r.status_code != 200:
             print(f"[twitch] сообщение в чат не отправлено: {_message(r)}")
@@ -229,6 +245,28 @@ class TwitchAPI:
             print(f"[twitch] Twitch не пропустил сообщение в чат: {reason}")
             return False
         return True
+
+    async def get_user(self, login: str) -> dict | None:
+        r = await self._req("GET", "/users", params={"login": login.lower()})
+        data = r.json().get("data", []) if r.status_code == 200 else []
+        return data[0] if data else None
+
+    async def channel_info(self) -> dict:
+        """Игра и название стрима: {"game_name", "title", …}."""
+        r = await self._req("GET", "/channels", params={"broadcaster_id": self.user_id})
+        if r.status_code != 200:
+            raise TwitchError(_message(r))
+        data = r.json().get("data", [])
+        return data[0] if data else {}
+
+    async def followed_at(self, user_id: str) -> datetime | None:
+        """Когда зритель зафоллоил канал (None — не фоллоуит)."""
+        r = await self._req("GET", "/channels/followers",
+                            params={"broadcaster_id": self.user_id, "user_id": user_id})
+        if r.status_code != 200:
+            raise TwitchError(_message(r))
+        data = r.json().get("data", [])
+        return datetime.fromisoformat(data[0]["followed_at"].replace("Z", "+00:00")) if data else None
 
     async def stream_started_at(self) -> datetime | None:
         if time.time() - self._started_checked > 60:

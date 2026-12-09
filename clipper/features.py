@@ -250,8 +250,11 @@ class Features:
 
     # --- EventSub: награды и рейды -----------------------------------------
     def on_event(self, type_: str, ev: dict) -> None:
-        from .eventsub import RAID, REWARD
-        if type_ == REWARD:
+        from .eventsub import FOLLOW, RAID, REWARD
+        if type_ == FOLLOW:
+            print(f">>> ФОЛЛОУ: {ev.get('user_name', '')}")
+            self.app.bot.on_follow(ev)
+        elif type_ == REWARD:
             asyncio.create_task(self._reward(ev))
         elif type_ == RAID:
             asyncio.create_task(self._raid(ev))

@@ -39,7 +39,7 @@ class Controller:
         # алерты зрителей: список читается из файла (с кэшем по времени
         # изменения), поэтому правки из панели действуют без перезапуска
         from .alerts import Alerts
-        self._alerts_cache: tuple = (None, [])
+        self._alerts_cache: tuple = (None, {"alerts": []})
         self.alerts = Alerts(self._alerts_list, emit=self.bus.publish, media_dir=data_home() / "alerts")
 
     def _alerts_list(self) -> list:
@@ -49,7 +49,12 @@ class Controller:
         except OSError:
             mtime = None
         if mtime is None or mtime != self._alerts_cache[0]:
-            self._alerts_cache = (mtime, load_config(self.config_path)["alerts"])
+            self._alerts_cache = (mtime, load_config(self.config_path))
+        return self._alerts_cache[1]["alerts"]
+
+    def live_cfg(self) -> dict:
+        """Настройки из файла с кэшем по времени изменения (для алертов и бота)."""
+        self._alerts_list()
         return self._alerts_cache[1]
 
     # --- управление из панели ----------------------------------------------
@@ -165,6 +170,41 @@ class Controller:
         self._login_task = asyncio.create_task(self._twitch_login())
         return True
 
+    def bot_login(self) -> bool:
+        """Вход бот-аккаунта в фоне; программа не перезапускается."""
+        if self._login_task and not self._login_task.done():
+            return False
+        self._login_task = asyncio.create_task(self._bot_login())
+        return True
+
+    async def _bot_login(self) -> None:
+        from .twitch import BOT_SCOPES, TwitchAPI, bot_token_file
+        tc = load_config(self.config_path)["twitch"]
+        if not tc["client_id"]:
+            self.bus.publish("botauth", error="сначала впишите Client ID на вкладке Twitch")
+            return
+        api = TwitchAPI(tc["client_id"], bot_token_file(tc["token_file"]), scopes=BOT_SCOPES)
+        try:
+            await api.auth.device_login(api.http, scopes=BOT_SCOPES, open_browser=False,
+                                        on_code=lambda uri, code: self.bus.publish("botauth", uri=uri, code=code))
+            info = await api.auth.validate(api.http)
+            if self.app:
+                await self.app.bot.bot_account(force=True)
+            self.bus.publish("botauth", done=True, login=(info or {}).get("login", ""))
+            print(f"[бот] бот-аккаунт подключён: {(info or {}).get('login', '?')}")
+        except Exception as e:
+            self.bus.publish("botauth", error=str(e))
+            print(f"[бот] вход бот-аккаунта не удался: {e}")
+        finally:
+            await api.close()
+
+    async def bot_logout(self) -> None:
+        from .twitch import bot_token_file
+        tc = load_config(self.config_path)["twitch"]
+        if self.app:
+            await self.app.bot.drop_bot_account()
+        Path(bot_token_file(tc["token_file"])).unlink(missing_ok=True)
+
     async def _twitch_login(self) -> None:
         from .twitch import TwitchAPI
         tc = load_config(self.config_path)["twitch"]
@@ -222,7 +262,7 @@ class Controller:
         try:
             self.cfg = load_config(self.config_path)
             self.app = App(self.cfg, bus=self.bus, interactive_twitch=False, tts=self.tts,
-                           alerts=self.alerts)
+                           alerts=self.alerts, live_cfg=self.live_cfg)
         except Exception as e:
             self._fail(e)
             await self._restart.wait()

@@ -98,7 +98,7 @@ class CsvLog:
 
 class App:
     def __init__(self, cfg: dict, bus: Bus | None = None, interactive_twitch: bool = True, tts=None,
-                 alerts=None):
+                 alerts=None, live_cfg=None):
         self.cfg = cfg
         # без панели шина просто никуда не шлёт (нет цикла)
         self.bus = bus or Bus()
@@ -131,6 +131,12 @@ class App:
         # последним: дополнительным функциям нужны obs, очередь и т.д.
         from .features import Features
         self.features = Features(self)
+        # чат-бот читает свой раздел настроек «вживую»: правки из панели без перезапуска
+        from .bot import Bot
+        from .paths import data_home
+        live = live_cfg or (lambda: self.cfg)
+        self.bot = Bot(self, lambda: live().get("bot", {}),
+                       counters_file=data_home() / "bot_counters.json" if live_cfg else None)
 
     # --- приём событий из других потоков ---------------------------------
     def submit(self, trig: Trigger) -> None:
@@ -295,6 +301,7 @@ class App:
         elif allowed and cmd in [c.lower() for c in cc["commands_marker"]]:
             self.queue.put_nowait(Trigger("marker", "chat", f"{msg.user}: {msg.text}"))
         self.features.on_chat(msg, is_clip and not allowed)
+        self.bot.on_chat(msg)
 
     # --- задачи -----------------------------------------------------------
     async def _detector_loop(self) -> None:
@@ -491,19 +498,23 @@ class App:
         channel = cfg["twitch"]["channel"] or (self.twitch.login if self.twitch else "")
         if cfg["chat"]["enabled"] and channel:
             tasks.append(run_chat(channel, self._on_chat, on_status=lambda ok: self.bus.set_status(
-                "chat", ok=ok, channel=channel), on_clear=self._on_chat_clear))
+                "chat", ok=ok, channel=channel), on_clear=self._on_chat_clear,
+                on_notice=self.bot.on_notice))
         else:
             self.bus.set_status("chat", ok=False, channel="",
                                 off="выключен" if not cfg["chat"]["enabled"] else "нет канала")
         if cfg["auto"]["enabled"]:
             tasks.append(self._detector_loop())
+        tasks.append(self.bot.run())
 
         # награды за баллы и рейды
         want_rewards = bool(cfg["rewards"])
         want_raid = cfg["raid"]["enabled"]
-        if self.twitch and (want_rewards or want_raid):
+        from .bot import FOLLOW_SCOPE
+        want_follow = bool(self.twitch and FOLLOW_SCOPE in self.twitch.scopes)
+        if self.twitch and (want_rewards or want_raid or want_follow):
             from .eventsub import run_eventsub, wanted_subscriptions
-            subs = wanted_subscriptions(self.twitch.user_id, want_rewards, want_raid)
+            subs = wanted_subscriptions(self.twitch.user_id, want_rewards, want_raid, want_follow)
             tasks.append(run_eventsub(self.twitch, subs, self.features.on_event,
                                       on_status=lambda ok: self.bus.set_status("events", ok=ok)))
         else:

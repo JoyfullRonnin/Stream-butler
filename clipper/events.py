@@ -25,3 +25,5 @@ class ChatMessage:
     color: str = ""
     role: str = ""        # broadcaster / moderator / vip / subscriber
     emotes: list = field(default_factory=list)  # [(начало, конец, адрес картинки)]
+    bits: int = 0         # сколько битсов в сообщении
+    first: bool = False   # первое сообщение зрителя в этом чате
