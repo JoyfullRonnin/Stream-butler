@@ -24,7 +24,7 @@ AUDIO_EXT = {".mp3", ".wav", ".ogg", ".m4a", ".opus", ".flac"}
 MEDIA_EXT = IMAGE_EXT | VIDEO_EXT
 MAX_UPLOAD = 300 * 1024 * 1024
 WHO = ("all", "subs", "vip", "mods")
-POSITIONS = ("center", "top", "bottom", "top-left", "top-right", "bottom-left", "bottom-right")
+POSITIONS = ("center", "top", "bottom", "left", "right", "top-left", "top-right", "bottom-left", "bottom-right")
 # кто подходит под «кто может запускать»: роль — старшая метка зрителя в чате
 ALLOWED = {
     "all": None,
