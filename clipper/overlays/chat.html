@@ -55,7 +55,7 @@
   const SHOW_CMD = q.get("cmd") === "1";
   const BOTS = new Set((q.get("bots") ?? "nightbot,streamelements,moobot,wizebot").toLowerCase().split(",").map(s => s.trim()).filter(Boolean));
   const ROLES = {broadcaster: "СТРИМЕР", moderator: "МОД", vip: "VIP"};
-  const PF = {twitch: "#9146ff"};
+  const PF = {twitch: "#9146ff", youtube: "#ff0033", tiktok: "#25f4ee"};
   if (/^[0-9a-f]{6}$/i.test(q.get("accent") || "")) document.documentElement.style.setProperty("--accent", "#" + q.get("accent"));
   if (+q.get("size") > 0) document.documentElement.style.setProperty("--size", Math.min(4, +q.get("size")));
   const list = document.getElementById("list");
@@ -102,10 +102,10 @@
   if (q.get("demo")) {
     const demo = [
       {user: "nedomeaso", role: "broadcaster", color: "#ff4f6b", text: "Всем привет! Сегодня проходим босса"},
-      {user: "PixelFox", color: "#1e90ff", text: "О, наконец-то стрим Kappa", parts: [{t: "О, наконец-то стрим "}, {e: "https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/2.0", n: "Kappa"}]},
+      {user: "PixelFox", platform: "youtube", text: "О, наконец-то стрим Kappa", parts: [{t: "О, наконец-то стрим "}, {e: "https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/2.0", n: "Kappa"}]},
       {user: "ModeratorBob", role: "moderator", color: "#2ecc71", text: "Не забываем про правила чата"},
       {user: "night_owl", role: "vip", color: "#0000ff", text: "джарвис клип этого момента пожалуйста"},
-      {user: "Gamer228", color: "#daa520", text: "Сколько уже смертей? 😅"},
+      {user: "Gamer228", platform: "tiktok", text: "Сколько уже смертей? 😅"},
     ];
     let i = 0; const tick = () => { show({platform: "twitch", ...demo[i++ % demo.length]}); };
     for (let k = 0; k < Math.min(MAX, 4); k++) tick();

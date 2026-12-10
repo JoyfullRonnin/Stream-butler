@@ -10,3 +10,4 @@ pywebview>=5.0
 anthropic>=2.14
 edge-tts>=7.0
 miniaudio>=1.60
+TikTokLive>=7.0

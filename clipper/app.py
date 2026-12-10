@@ -275,6 +275,29 @@ class App:
         """Модератор удалил сообщение или забанил зрителя: убрать из ленты и виджета."""
         self.bus.publish("chat_clear", platform="twitch", **what)
 
+    def _start_multichat(self, cfg: dict, tasks: list) -> None:
+        """Чат YouTube и TikTok: в ленту, виджет и детектор всплесков."""
+        from .multichat import run_tiktok, run_youtube
+        cc = cfg["chat"]
+        yt, tt = cc["youtube_channel"].strip(), cc["tiktok_user"].strip()
+        if cc["enabled"] and yt:
+            tasks.append(run_youtube(yt, self._on_multichat,
+                                     lambda **kw: self.bus.set_status("youtube", off="", **kw)))
+        else:
+            self.bus.set_status("youtube", ok=None, off="выключен", channel="", error="", waiting=False)
+        if cc["enabled"] and tt:
+            tasks.append(run_tiktok(tt, self._on_multichat,
+                                    lambda **kw: self.bus.set_status("tiktok", off="", **kw),
+                                    api_key=cc["tiktok_api_key"]))
+        else:
+            self.bus.set_status("tiktok", ok=None, off="выключен", channel="", error="", waiting=False)
+
+    def _on_multichat(self, msg: ChatMessage) -> None:
+        """Сообщение YouTube или TikTok. Команды клипа, бот и награды живут
+        в Twitch, поэтому здесь только лента и всплески чата."""
+        self.bus.publish("chat", **to_feed(msg))
+        self.detector.add_chat(msg.text)
+
     def _on_chat(self, msg: ChatMessage) -> None:
         self.bus.publish("chat", **to_feed(msg))
         self.detector.add_chat(msg.text)
@@ -503,6 +526,7 @@ class App:
         else:
             self.bus.set_status("chat", ok=False, channel="",
                                 off="выключен" if not cfg["chat"]["enabled"] else "нет канала")
+        self._start_multichat(cfg, tasks)
         if cfg["auto"]["enabled"]:
             tasks.append(self._detector_loop())
         tasks.append(self.bot.run())

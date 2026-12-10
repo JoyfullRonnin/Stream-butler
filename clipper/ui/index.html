@@ -671,6 +671,11 @@ const I18N = {en: {
 "Сообщений пока нет.":"No messages yet.",
 "Чтение чата выключено на вкладке «Чат».":"Chat reading is turned off on the Chat tab.",
 "Чат не подключён.":"Chat is not connected.",
+"Мультичат":"Multichat","Канал YouTube":"YouTube channel","Ник в TikTok":"TikTok username","Ключ Euler Stream":"Euler Stream key",
+"@ник или ссылка на канал. Программа сама найдёт эфир и покажет его чат в ленте и виджете.":"@handle or a channel link. The app finds the live stream itself and shows its chat in the feed and the widget.",
+"Например, @nickname. Чат появится, когда начнётся эфир в TikTok.":"For example, @nickname. The chat shows up once the TikTok live starts.",
+"Необязательно. Без ключа TikTok разрешает меньше подключений в день, бесплатный ключ есть на eulerstream.com.":"Optional. Without a key TikTok allows fewer connections a day; a free key is available at eulerstream.com.",
+"ждёт эфир":"waiting for live",
 "в очереди: {n}":"queued: {n}",
 "Озвучка сообщений":"Text-to-speech",
 "Зритель покупает награду с действием «Озвучить сообщение», пишет текст, и программа читает его вслух.":"A viewer redeems a reward with the “Read message aloud” action, types a text, and the app reads it out.",
@@ -1081,7 +1086,7 @@ const ICONS = {
 const CARD_ICONS = {
   "Распознавание":"voice","Команды":"cmds","Защита от ложных срабатываний":"shield","Повтор":"replay","Тишина":"mute",
   "Заглушка":"hide","Счётчик смертей":"skull","Перерыв":"clock","Эффекты камеры":"wand","Подтверждение команд":"check",
-  "Подключение":"plug","Клипы и маркеры":"marker","Рейды":"users","Команды в чате":"chat","Клип от зрителей":"users",
+  "Подключение":"plug","Клипы и маркеры":"marker","Рейды":"users","Команды в чате":"chat","Мультичат":"chat","Клип от зрителей":"users",
   "Дубли":"copy","Авто-клипы":"auto","Вес сигналов":"sliders","Громкость":"volume","Чат":"chat","Буфер повтора":"replay",
   "Окно и панель":"window","Подключение к OBS":"obs","Файлы":"file","Аккаунт":"twitch","ИИ-помощник (MCP)":"ai",
   "Мастер настройки":"wand","Модель":"cpu","Обновления":"download","Озвучка сообщений":"speak","Папка данных":"folder",
@@ -1216,6 +1221,10 @@ const SCHEMA = {
     ["chat.commands_clip","Команды клипа","list"],
     ["chat.commands_marker","Команды маркера","list"],
     ["chat.commands_mods_only","Только вы и модераторы","bool","Зрителям остаётся общий клип ниже."],
+    ["#","Мультичат"],
+    ["chat.youtube_channel","Канал YouTube","text","@ник или ссылка на канал. Программа сама найдёт эфир и покажет его чат в ленте и виджете."],
+    ["chat.tiktok_user","Ник в TikTok","text","Например, @nickname. Чат появится, когда начнётся эфир в TikTok."],
+    ["chat.tiktok_api_key","Ключ Euler Stream","password","Необязательно. Без ключа TikTok разрешает меньше подключений в день, бесплатный ключ есть на eulerstream.com.",{flag:"chat.has_tiktok_api_key"}],
     ["#","Клип от зрителей"],
     ["chat.crowd_clip_users","Сколько разных зрителей","number","Столько людей должны написать команду клипа. 0 — выключено.",{min:0,max:50,step:1}],
     ["chat.crowd_clip_seconds","За сколько секунд","number","",{min:3,max:120,step:1}],
@@ -1278,6 +1287,12 @@ function pills(){
   h += p(tw.ok, "Twitch", tw.ok ? tw.login : st2(tw.ok, "", t("не вошли")), tw.error);
   h += p(mic.ok, t("Микрофон"), st2(mic.ok, t("слушает"), t("ошибка")), mic.error);
   h += p(ch.ok, t("Чат"), ch.off ? t("выключен") : st2(ch.ok, t("подключён"), t("нет связи")), ch.off || ch.channel);
+  for (const k of ["youtube", "tiktok"]) {
+    const m = st[k] || {};
+    if (!m.off && m.channel !== undefined && m.channel !== "")
+      h += p(m.ok === true ? true : m.ok === false ? false : null, PLATFORMS[k].name,
+        m.ok ? t("подключён") : m.waiting ? t("ждёт эфир") : t("нет связи"), m.error || m.channel);
+  }
   if (ev.ok !== undefined) h += p(ev.ok, t("Награды"), st2(ev.ok, t("работают"), t("выключены")), t("Награды за баллы и рейды"));
   $("#pills").innerHTML = h;
 }
@@ -1322,7 +1337,8 @@ function dash(){
   h += `<div class="card a-cam"><div class="card-head"><h3>${ic("wand")}${t("Эффекты камеры")}</h3><span class="meta">${t("как награды зрителей")}</span></div><div class="chips">` +
     CAM_FX.map(([k, n]) => `<button class="chip" data-cam="${k}">${esc(t(n))}</button>`).join("") + `</div></div>`;
   h += `<div class="card a-cht"><div class="card-head"><h3>${ic("chat")}${t("Чат")}</h3>
-      ${ch.ok ? `<span class="badge ok"><i></i>Twitch</span>` : ""}</div>
+      ${[["chat", "twitch"], ["youtube", "youtube"], ["tiktok", "tiktok"]].filter(([k]) => (st[k] || {}).ok === true)
+        .map(([, pf]) => `<span class="badge ok"><i></i>${PLATFORMS[pf].name}</span>`).join("")}</div>
     <div class="tts-now" id="ttsnow" hidden></div><div class="chatfeed" id="chatfeed" aria-live="polite"></div></div>`;
   h += `<div class="card a-clp"><div class="card-head"><h3>${ic("marker")}${t("Клипы и маркеры")}</h3></div><div class="clips" id="clips"></div></div>`;
   h += `<div class="card a-log"><div class="card-head"><h3>${ic("events")}${t("События")}</h3></div><div class="log" id="log"></div></div></div>`;
@@ -1412,7 +1428,7 @@ function fieldHtml([path, label, type, help, opt={}]){
   else if (type === "range") input = `<div class="range"><input type="range" id="${id}" min="${opt.min}" max="${opt.max}" step="${opt.step}" value="${v}"><output>${v}</output></div>`;
   else if (type === "number") input = `<input type="number" id="${id}" min="${opt.min ?? ""}" max="${opt.max ?? ""}" step="${opt.step ?? 1}" value="${esc(v)}">`;
   else if (type === "list") input = `<input type="text" id="${id}" value="${esc((v || []).join(", "))}">`;
-  else if (type === "password") input = `<input type="password" id="${id}" placeholder="${S.cfg.obs.has_password ? t("задан — оставьте пустым, чтобы не менять") : t("не задан")}" autocomplete="off">`;
+  else if (type === "password") input = `<input type="password" id="${id}" placeholder="${get(S.cfg, opt.flag || "obs.has_password") ? t("задан — оставьте пустым, чтобы не менять") : t("не задан")}" autocomplete="off">`;
   else if (type === "select") input = `<select id="${id}">${opt.options.map(([k, n]) => `<option value="${k}" ${k === v ? "selected" : ""}>${esc(t(n))}</option>`).join("")}</select>`;
   else if (type === "device") {
     const devs = S.meta.devices || [];
@@ -2415,7 +2431,7 @@ $("#revert").onclick = () => { S.cfg = clone(S.orig); dirty(); resolveLang(); re
 // ---------- лента чата (все площадки в одном виде) ----------
 S.chat = []; S.tts = {speaking: false, pending: 0};
 const ROLE_LABEL = {broadcaster:"Стример", moderator:"Модератор", vip:"VIP"};
-const PLATFORMS = {twitch:{name:"Twitch", color:"#9146ff"}};
+const PLATFORMS = {twitch:{name:"Twitch", color:"#9146ff"}, youtube:{name:"YouTube", color:"#ff0033"}, tiktok:{name:"TikTok", color:"#25f4ee"}};
 // тёмные цвета ников на тёмном фоне не читаются: осветляем
 function nickColor(c){
   if (!/^#[0-9a-f]{6}$/i.test(c || "")) return "var(--accent2)";
@@ -2443,7 +2459,7 @@ function renderChat(){
   const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
   const ch = S.status.chat || {};
   el.innerHTML = S.chat.length ? S.chat.map(chatLine).join("")
-    : `<span class="empty">${ch.ok ? t("Сообщений пока нет.") : ch.off === "выключен" ? t("Чтение чата выключено на вкладке «Чат».") : t("Чат не подключён.")}</span>`;
+    : `<span class="empty">${ch.ok || S.status.youtube?.ok || S.status.tiktok?.ok ? t("Сообщений пока нет.") : ch.off === "выключен" ? t("Чтение чата выключено на вкладке «Чат».") : t("Чат не подключён.")}</span>`;
   if (atBottom) el.scrollTop = el.scrollHeight;
   renderTtsNow();
 }

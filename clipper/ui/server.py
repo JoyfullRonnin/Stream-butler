@@ -27,7 +27,8 @@ ALERTS_SOURCE = "Stream Butler Alerts"  # отдельный источник а
 PLACE_FIELDS = ("sources_place", "own_scene", "own_scene_everywhere")
 # (раздел, секрет, признак «задан») — секреты в панель не отдаются
 SECRET_FIELDS = (("obs", "password", "has_password"), ("assistant", "api_key", "has_api_key"),
-                 ("tts", "elevenlabs_key", "has_elevenlabs_key"))
+                 ("tts", "elevenlabs_key", "has_elevenlabs_key"),
+                 ("chat", "tiktok_api_key", "has_tiktok_api_key"))
 
 
 def public_config(cfg: dict) -> dict:

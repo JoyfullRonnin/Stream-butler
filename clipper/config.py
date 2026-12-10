@@ -188,6 +188,10 @@ DEFAULTS["chat"].update({
     # (0 = выключено; модераторам и так можно)
     "crowd_clip_users": 3,
     "crowd_clip_seconds": 10,
+    # мультичат (clipper/multichat.py): пусто — площадка не подключается
+    "youtube_channel": "",   # @ник, ссылка на канал или на эфир
+    "tiktok_user": "",       # @ник в TikTok
+    "tiktok_api_key": "",    # ключ Euler Stream (необязательно)
 })
 DEFAULTS["voice"]["marker_words"] = ["маркер", "метка", "метку"]
 
@@ -307,7 +311,8 @@ def save_config(path: str | Path, changes: dict) -> None:
 
 # --- перенос настроек на другой ПК ------------------------------------------
 # пароли и ключи: не уходят в файл переноса и в панель (раздел, ключ)
-SECRETS = (("obs", "password"), ("assistant", "api_key"), ("tts", "elevenlabs_key"))
+SECRETS = (("obs", "password"), ("assistant", "api_key"), ("tts", "elevenlabs_key"),
+           ("chat", "tiktok_api_key"))
 
 
 def export_config(path: str | Path) -> str:

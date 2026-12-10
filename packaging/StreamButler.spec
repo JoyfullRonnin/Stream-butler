@@ -12,7 +12,7 @@ datas = [
     (str(ROOT / "config.example.toml"), "."),
 ]
 binaries, hiddenimports = [], []
-for pkg in ("vosk", "webview", "_sounddevice_data"):
+for pkg in ("vosk", "webview", "_sounddevice_data", "TikTokLive", "TikTokLiveProto", "betterproto2"):
     d, b, h = collect_all(pkg)
     datas += d; binaries += b; hiddenimports += h
 
