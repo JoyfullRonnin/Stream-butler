@@ -181,8 +181,9 @@ main{max-width:min(100%, 72rem);margin:0 auto;padding:var(--gap) var(--gap) 6rem
 }
 @container main (min-width: 62rem){
   .dash{grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-areas:"mic cht" "scn cht" "cam cht" "clp log";grid-template-rows:auto auto auto 1fr}
-  .a-cht,.a-log{display:flex;flex-direction:column}
-  .a-cht .chatfeed{flex:1;max-height:none;min-height:16rem;height:0}
+  .a-log{display:flex;flex-direction:column}
+  .a-cht{align-self:start}
+  .a-cht .chatfeed{height:clamp(20rem,60vh,34rem)}
   .a-log .log{flex:1;max-height:none;min-height:10rem;height:0}
   .a-clp .clips{max-height:none}
 }
@@ -248,11 +249,17 @@ main{max-width:min(100%, 72rem);margin:0 auto;padding:var(--gap) var(--gap) 6rem
 .chat-head h3{margin:0}
 .tts-now{display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem;padding:.35rem .55rem;border-radius:.5rem;background:var(--info-bg);border:1px solid var(--info-line)}
 .tts-now[hidden]{display:none}
-.chatfeed{display:flex;flex-direction:column;gap:.35rem;max-height:22rem;min-height:8rem;overflow-y:auto;font-size:.92rem;line-height:1.45;word-break:break-word;overscroll-behavior:contain}
+.chatwrap{position:relative}
+.chatmore{position:absolute;left:50%;bottom:.6rem;transform:translateX(-50%);border:0;border-radius:999px;cursor:pointer;
+  padding:.35rem .9rem;background:var(--accent);color:#fff;font:inherit;font-size:.82rem;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.chatmore[hidden]{display:none}
+.chatfeed{display:flex;flex-direction:column;gap:.35rem;height:clamp(16rem,45vh,26rem);overflow-y:auto;font-size:.92rem;line-height:1.45;word-break:break-word;overscroll-behavior:contain}
+.cmsg .pfi{display:inline-block;width:1.05em;height:1.05em;margin-right:.4rem;vertical-align:-.17em}
 .cmsg .pf{display:inline-block;width:.55rem;height:.55rem;border-radius:2px;margin-right:.4rem;vertical-align:.08em}
 .cmsg .role{font-size:.72rem;padding:.05rem .35rem;border-radius:.3rem;margin-right:.35rem;background:var(--panel2);color:var(--ink-strong);vertical-align:.08em}
 .cmsg .role.broadcaster{background:var(--live)} .cmsg .role.moderator{background:#1c6b3f} .cmsg .role.vip{background:#7a2a6b}
 .cmsg .emote{height:1.6em;vertical-align:middle;margin:0 .05em}
+.wg-prev.dock-prev{max-width:22rem;height:22rem}
 .wg-prev{width:100%;height:24rem;border:1px solid var(--line);border-radius:.6rem;color-scheme:normal;
   background:repeating-conic-gradient(#2a2933 0 25%, #222129 0 50%) 0 0/24px 24px}
 
@@ -675,7 +682,11 @@ const I18N = {en: {
 "@ник или ссылка на канал. Программа сама найдёт эфир и покажет его чат в ленте и виджете.":"@handle or a channel link. The app finds the live stream itself and shows its chat in the feed and the widget.",
 "Например, @nickname. Чат появится, когда начнётся эфир в TikTok.":"For example, @nickname. The chat shows up once the TikTok live starts.",
 "Необязательно. Без ключа TikTok разрешает меньше подключений в день, бесплатный ключ есть на eulerstream.com.":"Optional. Without a key TikTok allows fewer connections a day; a free key is available at eulerstream.com.",
-"ждёт эфир":"waiting for live",
+"ждёт эфир":"waiting for live","Новые сообщения ({n})":"New messages ({n})",
+"Мультичат в док-панели OBS":"Multichat as an OBS dock",
+"Чат Twitch, YouTube и TikTok в одной панели прямо в OBS. В OBS откройте «Док-панели» → «Пользовательские док-панели браузера», впишите имя, например «Мультичат», и этот адрес.":"Twitch, YouTube and TikTok chat in one panel right inside OBS. In OBS open Docks → Custom Browser Docks, enter a name such as “Multichat” and this address.",
+"Кнопки площадок вверху панели прячут и показывают их сообщения. Если прокрутить ленту вверх, новые сообщения не будут её сдвигать.":"The platform buttons at the top hide and show their messages. When you scroll the feed up, new messages do not move it.",
+"Предпросмотр док-панели":"Dock preview",
 "в очереди: {n}":"queued: {n}",
 "Озвучка сообщений":"Text-to-speech",
 "Зритель покупает награду с действием «Озвучить сообщение», пишет текст, и программа читает его вслух.":"A viewer redeems a reward with the “Read message aloud” action, types a text, and the app reads it out.",
@@ -1090,7 +1101,7 @@ const CARD_ICONS = {
   "Дубли":"copy","Авто-клипы":"auto","Вес сигналов":"sliders","Громкость":"volume","Чат":"chat","Буфер повтора":"replay",
   "Окно и панель":"window","Подключение к OBS":"obs","Файлы":"file","Аккаунт":"twitch","ИИ-помощник (MCP)":"ai",
   "Мастер настройки":"wand","Модель":"cpu","Обновления":"download","Озвучка сообщений":"speak","Папка данных":"folder",
-  "Перенос настроек":"swap","Помощник":"ai","Чат в OBS":"obs","Язык":"globe",
+  "Перенос настроек":"swap","Помощник":"ai","Чат в OBS":"obs","Мультичат в док-панели OBS":"obs","Язык":"globe",
 };
 // иконка в заголовок каждой карточки, у которой её ещё нет
 function decorateCards(root = $("#main")){
@@ -1339,7 +1350,8 @@ function dash(){
   h += `<div class="card a-cht"><div class="card-head"><h3>${ic("chat")}${t("Чат")}</h3>
       ${[["chat", "twitch"], ["youtube", "youtube"], ["tiktok", "tiktok"]].filter(([k]) => (st[k] || {}).ok === true)
         .map(([, pf]) => `<span class="badge ok"><i></i>${PLATFORMS[pf].name}</span>`).join("")}</div>
-    <div class="tts-now" id="ttsnow" hidden></div><div class="chatfeed" id="chatfeed" aria-live="polite"></div></div>`;
+    <div class="tts-now" id="ttsnow" hidden></div><div class="chatwrap"><div class="chatfeed" id="chatfeed" aria-live="polite"></div>
+      <button class="chatmore" id="chatmore" hidden></button></div></div>`;
   h += `<div class="card a-clp"><div class="card-head"><h3>${ic("marker")}${t("Клипы и маркеры")}</h3></div><div class="clips" id="clips"></div></div>`;
   h += `<div class="card a-log"><div class="card-head"><h3>${ic("events")}${t("События")}</h3></div><div class="log" id="log"></div></div></div>`;
   $("#main").innerHTML = h;
@@ -1475,7 +1487,7 @@ function settingsTab(tab){
   }
   h += `<div class="cards">`;
   if (tab === "twitch") h += twitchCard();
-  if (tab === "chat") h += chatWidgetCard();
+  if (tab === "chat") h += chatDockCard() + chatWidgetCard();
   if (tab === "app") h += langCard() + dataCard();
   h += groups.map(g => {
     // «Включено» первой строкой секции уходит переключателем в заголовок карточки
@@ -2431,6 +2443,13 @@ $("#revert").onclick = () => { S.cfg = clone(S.orig); dirty(); resolveLang(); re
 // ---------- лента чата (все площадки в одном виде) ----------
 S.chat = []; S.tts = {speaking: false, pending: 0};
 const ROLE_LABEL = {broadcaster:"Стример", moderator:"Модератор", vip:"VIP"};
+// иконки площадок (Simple Icons, CC0), viewBox 0 0 24 24
+const PF_ICON = {twitch:"M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z", youtube:"M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z", tiktok:"M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"};
+function pfIcon(pf){
+  const p = PLATFORMS[pf] || {name: pf, color: "var(--muted)"};
+  return PF_ICON[pf] ? `<svg class="pfi" viewBox="0 0 24 24" role="img" aria-label="${esc(p.name)}" style="fill:${p.color}"><title>${esc(p.name)}</title><path d="${PF_ICON[pf]}"/></svg>`
+    : `<i class="pf" style="background:${p.color}" title="${esc(p.name)}"></i>`;
+}
 const PLATFORMS = {twitch:{name:"Twitch", color:"#9146ff"}, youtube:{name:"YouTube", color:"#ff0033"}, tiktok:{name:"TikTok", color:"#25f4ee"}};
 // тёмные цвета ников на тёмном фоне не читаются: осветляем
 function nickColor(c){
@@ -2445,7 +2464,7 @@ function chatLine(m){
   const role = ROLE_LABEL[m.role] ? `<span class="role ${esc(m.role)}">${esc(t(ROLE_LABEL[m.role]))}</span>` : "";
   const body = (m.parts || [{t: m.text}]).map(p => p.e
     ? `<img class="emote" src="${esc(p.e)}" alt="${esc(p.n)}" title="${esc(p.n)}">` : esc(p.t)).join("");
-  return `<div class="cmsg"><i class="pf" style="background:${pf.color}" title="${esc(pf.name)}"></i>${role}<b style="color:${nickColor(m.color)}">${esc(m.user)}</b> ${body}</div>`;
+  return `<div class="cmsg">${pfIcon(m.platform)}${role}<b style="color:${nickColor(m.color)}">${esc(m.user)}</b> ${body}</div>`;
 }
 function chatRemoved(m, w){
   if (w.platform && w.platform !== m.platform) return false;
@@ -2456,11 +2475,27 @@ function chatRemoved(m, w){
 }
 function renderChat(){
   const el = $("#chatfeed"); if (!el) return;
-  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  // пульт иногда перерисовывается целиком: новая лента берёт позицию из S, а не из пустого элемента
+  const fresh = !el.dataset.bound;
+  const atBottom = fresh ? S.chatPinned !== false : el.scrollHeight - el.scrollTop - el.clientHeight < 40;
   const ch = S.status.chat || {};
   el.innerHTML = S.chat.length ? S.chat.map(chatLine).join("")
     : `<span class="empty">${ch.ok || S.status.youtube?.ok || S.status.tiktok?.ok ? t("Сообщений пока нет.") : ch.off === "выключен" ? t("Чтение чата выключено на вкладке «Чат».") : t("Чат не подключён.")}</span>`;
-  if (atBottom) el.scrollTop = el.scrollHeight;
+  if (atBottom) { el.scrollTop = el.scrollHeight; S.chatUnseen = 0; }
+  else if (fresh) el.scrollTop = S.chatScroll || 0;
+  const more = $("#chatmore");
+  if (more) {
+    more.hidden = !S.chatUnseen;
+    more.textContent = "↓ " + t("Новые сообщения ({n})", {n: S.chatUnseen || 0});
+    more.onclick = () => { el.scrollTop = el.scrollHeight; S.chatUnseen = 0; more.hidden = true; };
+  }
+  if (!el.dataset.bound) {
+    el.dataset.bound = "1";
+    el.addEventListener("scroll", () => {
+      S.chatPinned = el.scrollHeight - el.scrollTop - el.clientHeight < 40; S.chatScroll = el.scrollTop;
+      if (S.chatPinned && S.chatUnseen) { S.chatUnseen = 0; $("#chatmore").hidden = true; }
+    });
+  }
   renderTtsNow();
 }
 function renderTtsNow(){
@@ -2984,7 +3019,28 @@ function chatWidgetCard(){
     <div class="hint" style="margin:.6rem 0 .3rem">${t("Предпросмотр:")}</div>
     <iframe class="wg-prev" id="wg_prev" title="${esc(t("Предпросмотр чата"))}" src="${esc(widgetUrl(true))}"></iframe></div>`;
 }
+function dockUrl(demo){
+  const p = new URLSearchParams();
+  if (S.lang === "en") p.set("lang", "en");
+  if (demo) p.set("demo", 1);
+  return `${location.origin}/overlay/chatdock${p.toString() ? "?" + p : ""}`;
+}
+function chatDockCard(){
+  return `<div class="card" id="dockcard"><h3>${t("Мультичат в док-панели OBS")}</h3>
+    <div class="hint">${t("Чат Twitch, YouTube и TikTok в одной панели прямо в OBS. В OBS откройте «Док-панели» → «Пользовательские док-панели браузера», впишите имя, например «Мультичат», и этот адрес.")}</div>
+    <div class="row" style="margin:.6rem 0"><input type="text" id="dock_url" class="inp grow" readonly value="${esc(dockUrl())}">
+      <button class="btn small primary" id="dock_copy">${t("Скопировать")}</button></div>
+    <div class="hint">${t("Кнопки площадок вверху панели прячут и показывают их сообщения. Если прокрутить ленту вверх, новые сообщения не будут её сдвигать.")}</div>
+    <div class="hint" style="margin:.6rem 0 .3rem">${t("Предпросмотр:")}</div>
+    <iframe class="wg-prev dock-prev" title="${esc(t("Предпросмотр док-панели"))}" src="${esc(dockUrl(true))}"></iframe></div>`;
+}
+async function copyField(inp){
+  inp.select();
+  try { await navigator.clipboard.writeText(inp.value); toast(t("Адрес скопирован")); }
+  catch(e){ try { document.execCommand("copy"); toast(t("Адрес скопирован")); } catch(_){ toast(t("Выделите адрес и скопируйте вручную")); } }
+}
 function bindWidget(){
+  const dc = $("#dock_copy"); if (dc) dc.onclick = () => copyField($("#dock_url"));
   if (!$("#widgetcard")) return;
   const upd = () => {
     const w = S.widget;
@@ -3225,7 +3281,8 @@ function connect(){
       if (m.done) { toast(t("Бот-аккаунт подключён: {n}", {n: m.login || "?"})); botReload(); }
       else if (S.tab === "bot") botTab();
     } else if (m.type === "chat") {
-      S.chat.push(m); if (S.chat.length > 100) S.chat.shift(); renderChat();
+      if (S.chatPinned === false) S.chatUnseen = (S.chatUnseen || 0) + 1;
+      S.chat.push(m); if (S.chat.length > 300) S.chat.shift(); renderChat();
     } else if (m.type === "chat_clear") {
       S.chat = S.chat.filter(x => !chatRemoved(x, m)); renderChat();
     } else if (m.type === "tts") {

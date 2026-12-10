@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from ..controller import Controller
 
 HERE = Path(__file__).parent
-BUILTIN_OVERLAYS = ("replay", "cover", "deaths", "chat", "tts", "alerts")
+BUILTIN_OVERLAYS = ("replay", "cover", "deaths", "chat", "chatdock", "tts", "alerts")
 TTS_SOURCE = "Stream Butler TTS"  # имя источника озвучки в OBS
 ALERTS_SOURCE = "Stream Butler Alerts"  # отдельный источник алертов (на весь экран)
 PLACE_FIELDS = ("sources_place", "own_scene", "own_scene_everywhere")
