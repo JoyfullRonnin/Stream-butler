@@ -238,12 +238,14 @@ async def _youtube_chat(http, video: str, label: str, on_msg: OnMsg, on_status: 
 # --- TikTok -------------------------------------------------------------------
 
 def tiktok_user(text: str) -> str:
-    """@ник, ник или ссылка tiktok.com/@ник → ник без @."""
+    """@ник, ник или ссылка tiktok.com/@ник → ник без @, строчными.
+    TikTok различает регистр: на «NedomeasoManhwa» отвечает «пользователь
+    не найден», а «nedomeasomanhwa» находит. Ники там всегда строчные."""
     s = (text or "").strip()
     m = re.search(r"tiktok\.com/@([\w.\-]+)", s)
     if m:
-        return m.group(1)
-    return s.lstrip("@").strip("/")
+        return m.group(1).lower()
+    return s.lstrip("@").strip("/").lower()
 
 
 def tiktok_message(event, streamer: str) -> ChatMessage | None:

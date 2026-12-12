@@ -22,6 +22,8 @@ class TargetTest(unittest.TestCase):
         self.assertEqual(tiktok_user("@nick.name"), "nick.name")
         self.assertEqual(tiktok_user("https://www.tiktok.com/@nick_1/live"), "nick_1")
         self.assertEqual(tiktok_user(" nick "), "nick")
+        self.assertEqual(tiktok_user("@NedomeasoManhwa"), "nedomeasomanhwa")
+        self.assertEqual(tiktok_user("tiktok.com/@Nick_1"), "nick_1")
 
 
 class YouTubeTest(unittest.TestCase):
