@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import re
 import subprocess
+import sys
 from pathlib import Path
 from typing import Callable
 
@@ -58,15 +59,18 @@ async def download(http, asset: dict, folder: Path, on_progress: Callable[[float
         part.unlink(missing_ok=True)
 
 
-def installer_args(path: Path) -> list[str]:
+def installer_args(path: Path, app_dir: Path) -> list[str]:
     """Тихая установка поверх с окном прогресса; /RELAUNCH — запустить программу
-    после установки (см. packaging/StreamButler.iss)."""
-    return [str(path), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/RELAUNCH"]
+    после установки (см. packaging/StreamButler.iss).
+    /DIR — папка запущенной копии. Без него установщик берёт папку из реестра,
+    и если копий две, обновляется не та, из которой нажали кнопку."""
+    return [str(path), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/RELAUNCH", f"/DIR={app_dir}"]
 
 
-def launch_installer(path: Path) -> None:
+def launch_installer(path: Path, app_dir: Path | None = None) -> None:
+    app_dir = app_dir or Path(sys.executable).resolve().parent
     flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-    subprocess.Popen(installer_args(path), creationflags=flags, close_fds=True)
+    subprocess.Popen(installer_args(path, app_dir), creationflags=flags, close_fds=True)
 
 
 __all__ = ["pick_asset", "latest_asset", "download", "installer_args", "launch_installer", "is_newer"]

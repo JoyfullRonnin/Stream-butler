@@ -58,7 +58,9 @@ class UpdaterTest(unittest.TestCase):
         self.assertEqual(list(d.iterdir()), [])   # ни файла, ни .part
 
     def test_installer_args(self):
-        args = updater.installer_args(Path("C:/x/" + SETUP))
+        app = Path("E:/Stream Helpers/StreamButler")
+        args = updater.installer_args(Path("C:/x/" + SETUP), app)
+        self.assertIn(f"/DIR={app}", args)     # ставим туда, откуда запущены
         self.assertIn("/SILENT", args)
         self.assertIn("/RELAUNCH", args)
 
