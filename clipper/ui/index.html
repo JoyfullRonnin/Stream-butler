@@ -682,7 +682,8 @@ const I18N = {en: {
 "@ник или ссылка на канал. Программа сама найдёт эфир и покажет его чат в ленте и виджете.":"@handle or a channel link. The app finds the live stream itself and shows its chat in the feed and the widget.",
 "Например, @nickname. Чат появится, когда начнётся эфир в TikTok.":"For example, @nickname. The chat shows up once the TikTok live starts.",
 "Необязательно. Без ключа TikTok разрешает меньше подключений в день, бесплатный ключ есть на eulerstream.com.":"Optional. Without a key TikTok allows fewer connections a day; a free key is available at eulerstream.com.",
-"ждёт эфир":"waiting for live","Новые сообщения ({n})":"New messages ({n})",
+"ждёт эфир":"waiting for live","Голос награды":"Reward voice",
+"Пусто: сообщение читает голос, который зритель выбрал в чате. Если вписать голос, награда всегда читает им, и выбор зрителя не действует.":"Empty: the message is read in the voice the viewer picked in chat. If you enter a voice, the reward always uses it and the viewer’s choice is ignored.","Новые сообщения ({n})":"New messages ({n})",
 "Мультичат в док-панели OBS":"Multichat as an OBS dock",
 "Чат Twitch, YouTube и TikTok в одной панели прямо в OBS. В OBS откройте «Док-панели» → «Пользовательские док-панели браузера», впишите имя, например «Мультичат», и этот адрес.":"Twitch, YouTube and TikTok chat in one panel right inside OBS. In OBS open Docks → Custom Browser Docks, enter a name such as “Multichat” and this address.",
 "Кнопки площадок вверху панели прячут и показывают их сообщения. Если прокрутить ленту вверх, новые сообщения не будут её сдвигать.":"The platform buttons at the top hide and show their messages. When you scroll the feed up, new messages do not move it.",
@@ -2314,7 +2315,8 @@ function rewardCard(r, i, ACT){
     ${f(t("Перезарядка (кулдаун), с"), num("cooldown", r.cooldown ?? 0, 0))}
     <div class="sec">${t("Действие")}</div>
     ${f(t("Действие в Stream Butler"), `<select data-i="${i}" data-k="action">${ACT.map(([k, n]) => `<option value="${k}" ${k === r.action ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`)}
-    ${cam ? "" : f(t("Цель"), `<input type="text" data-i="${i}" data-k="target" list="${tts ? "dl_tts" : al ? "dl_alerts" : "dl_any"}" value="${esc(r.target)}" placeholder="${tts ? t("голос зрителя") : al ? t("название алерта") : esc(tgtHint[r.action] || "")}">`)}
+    ${cam ? "" : f(tts ? t("Голос награды") : t("Цель"), `<input type="text" data-i="${i}" data-k="target" list="${tts ? "dl_tts" : al ? "dl_alerts" : "dl_any"}" value="${esc(r.target)}" placeholder="${tts ? t("голос зрителя") : al ? t("название алерта") : esc(tgtHint[r.action] || "")}">`,
+      tts ? t("Пусто: сообщение читает голос, который зритель выбрал в чате. Если вписать голос, награда всегда читает им, и выбор зрителя не действует.") : "")}
     ${f(t("Длительность эффекта, с"), num("seconds", r.seconds ?? 0, 0, 600))}
     <div class="item-foot"><button class="btn small" data-test="${i}">${ic("play")}${t("Проверить")}</button><span class="grow"></span>
       <button class="btn small link-danger" data-del="${i}">${ic("trash")}${t("Удалить награду")}</button></div>
